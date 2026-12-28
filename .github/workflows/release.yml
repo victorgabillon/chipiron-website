@@ -33,8 +33,9 @@ jobs:
       WEBSITE_DEPLOYMENT_ENABLED: ${{ vars.WEBSITE_DEPLOYMENT_ENABLED }}
       RELEASE_OPERATION: ${{ inputs.operation }}
       SOURCE_RUN_ID: ${{ inputs.run_id }}
-      DOCKER_CONFIG: ${{ runner.temp }}/website-docker-auth
     steps:
+      - name: Set temporary registry configuration
+        run: printf 'DOCKER_CONFIG=%s/website-docker-auth\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
