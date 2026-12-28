@@ -37,6 +37,7 @@ class ChessPosition:
             raise InvalidGame("Invalid chess position.")
         self.moves: list[str] = []
         self.labels: list[str] = []
+        self.last_move_path: list[str] = []
         for move in moves:
             self.push(move)
 
@@ -74,6 +75,10 @@ class ChessPosition:
         self.labels.append(self.board.san(move))
         self.board.push(move)
         self.moves.append(name)
+        self.last_move_path = [
+            chess.square_name(move.from_square),
+            chess.square_name(move.to_square),
+        ]
 
     def snapshot(self) -> Any:
         from atomheart.games.chess.board.factory import create_board_chi_from_pychess_board
@@ -113,6 +118,7 @@ class CheckersPosition:
         self.state = CheckersState.from_text(start) if start else CheckersState.standard()
         self.moves: list[str] = []
         self.labels: list[str] = []
+        self.last_move_path: list[str] = []
         for move in moves:
             self.push(move)
 
@@ -156,6 +162,7 @@ class CheckersPosition:
         self.state = self.dynamics.step(self.state, move).next_state
         self.moves.append(name)
         self.labels.append(legal[name]["label"])
+        self.last_move_path = legal[name]["path"]
 
     def snapshot(self) -> str:
         return self.state.to_text()
@@ -180,6 +187,7 @@ def response(
         "game": position.game,
         "moves": position.moves,
         "labels": position.labels,
+        "last_move_path": position.last_move_path,
         "pieces": pieces,
         "turn": position.turn,
         "notation": notation,

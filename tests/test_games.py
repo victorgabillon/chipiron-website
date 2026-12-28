@@ -61,6 +61,7 @@ def test_checkers_mapping_mandatory_full_capture():
     with pytest.raises(InvalidGame):
         game.push(legal[0]["name"].rsplit("x", 1)[0])
     game.push(legal[0]["name"])
+    assert game.response()["last_move_path"] == ["c3", "e5", "g7"]
     assert game.response()["pieces"] == {"a1": "wm", "g7": "wm", "h8": "bm"}
     assert game.turn == "black"
 

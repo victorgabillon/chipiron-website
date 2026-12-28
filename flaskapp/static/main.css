@@ -130,8 +130,20 @@ h1 {
 .layout {
   display: grid;
   grid-template-columns: minmax(0,1.35fr) minmax(290px,1fr);
-  gap: clamp(24px,4vw,60px);
+  column-gap: clamp(24px,4vw,60px);
   align-items: start;
+}
+.board-panel {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+.game-feedback {
+  grid-column: 2;
+  grid-row: 1;
+}
+.layout > aside {
+  grid-column: 2;
+  grid-row: 2;
 }
 .player {
   display: flex;
@@ -319,7 +331,7 @@ h1 {
   font-size: 12px;
   color: var(--green);
 }
-aside h2 {
+.game-feedback h2 {
   font: 500 clamp(25px,2.8vw,34px)/1.15 Georgia,serif;
   letter-spacing: -.7px;
   margin: 9px 0 12px;
@@ -501,6 +513,20 @@ dialog h2 {
   .layout,.about-layout {
     grid-template-columns: 1fr;
     gap: 28px;
+  }
+  .board-panel,.game-feedback,.layout > aside {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .layout {
+    gap: 18px;
+  }
+  .game-feedback h2 {
+    font-size: 24px;
+    margin: 4px 0;
+  }
+  .game-feedback #error {
+    margin-bottom: 0;
   }
   .intro {
     margin: 24px 0 20px;

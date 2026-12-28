@@ -158,17 +158,16 @@
     $("status").textContent = outcome ? outcome.result === "*" ? "Demo move limit reached" : `Game over · ${outcome.result}` : busy ? position?.turn === "black" ? "Chipiron is thinking." : "Preparing your position…" : position?.turn === "black" ? "Chipiron to move." : path.length > 1 ? "Complete your capture." : "Your move.";
     $("message").textContent = outcome ? outcome.reason.replaceAll("_", " ") : path.length ? `Selected ${path.join(" → ")}. Choose a marked destination.` : "You play White. Chipiron plays Black.";
     $("elapsed").textContent = lastSearch ? `${(lastSearch.elapsed_ms / 1e3).toFixed(3)} s` : "—";
+    $("response-time").textContent = lastSearch ? `${(lastSearch.request_ms / 1e3).toFixed(2)} s` : "—";
     $("limit").textContent = lastSearch ? String(lastSearch.tree_branch_limit) : "500";
     $("search-state").textContent = lastSearch ? "Measured" : "Awaiting a move";
-    $("search-detail").textContent = lastSearch ? `Total response: ${(lastSearch.request_ms / 1e3).toFixed(2)} s, including setup. The branch limit is a stopping threshold, not completed work.` : "The limit is a stopping threshold, not a count of completed work.";
     const focused = document.activeElement?.dataset.square;
     const keys = Array.from({
       length: 64
     }, ((_, index) => "abcdefgh"[index % 8] + String(8 - Math.floor(index / 8))));
     if (flipped) keys.reverse();
     $("board").replaceChildren();
-    const last = position?.moves.at(-1);
-    const lastSquares = isChess && last ? [ last.slice(0, 2), last.slice(2, 4) ] : [];
+    const lastSquares = position?.last_move_path || [];
     keys.forEach(((square, index) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -300,6 +299,7 @@
     render();
   }));
   document.querySelectorAll("[data-game]").forEach((button => button.addEventListener("click", (() => {
+    if (game === button.dataset.game) return;
     game = button.dataset.game;
     position = null;
     lastSearch = null;
