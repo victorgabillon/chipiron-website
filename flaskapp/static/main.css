@@ -603,6 +603,15 @@ dialog h2 {
   border-top: 1px solid var(--line);
   padding-top: 17px;
 }
+.education-link {
+  display: inline-block;
+  min-height: 44px;
+  padding: 12px 0 2px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
 .evidence-opt-in {
   display: flex;
   align-items: flex-start;
@@ -652,6 +661,9 @@ dialog h2 {
   gap: 5px;
 }
 .candidate-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.6fr);
+  gap: 7px 10px;
   width: 100%;
   min-height: 44px;
   border: 1px solid #c5d0bd;
@@ -660,6 +672,45 @@ dialog h2 {
   padding: 9px 11px;
   text-align: left;
   color: var(--ink);
+}
+.comparison-key {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.candidate-comparison {
+  position: relative;
+  grid-column: 1 / -1;
+  display: block;
+  height: 7px;
+  background: #e8e8dc;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.candidate-comparison::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  border-left: 1px solid #536a58;
+}
+.candidate-comparison > span {
+  position: absolute;
+  height: 100%;
+}
+.toward-black {
+  background: var(--green);
+}
+.toward-white {
+  background: #b6a36e;
+}
+.candidate-outcome {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--green);
 }
 .candidate-row:hover {
   border-color: var(--green);

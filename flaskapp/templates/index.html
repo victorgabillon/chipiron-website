@@ -16,6 +16,7 @@
   <div class="player lower"><span class="pip light" aria-hidden="true"></span><strong>You · White</strong><button type="button" class="text-button" id="flip">⇅ Flip board</button></div>
   <p id="last-move" class="last-move" hidden></p>
   <div class="controls"><button type="button" id="undo" disabled>↶ Undo</button><button type="button" id="reset">New game</button><button type="button" id="retry" class="primary" hidden>Retry engine move</button></div>
+  <a class="education-link" id="explore-reply" href="#education-title">Explore the engine’s ideas →</a>
   <p class="board-help">Click or drag a piece. Arrow keys move focus; Enter selects. Each game keeps its place while this page stays open.</p>
   <noscript><p>This board needs JavaScript to display the server’s legal moves.</p></noscript>
 </section>
@@ -35,10 +36,13 @@
     <details id="candidate-panel" hidden>
       <summary>What else did Chipiron consider?</summary>
       <p class="fine" id="candidate-context"></p>
-      <p class="evaluation-key"><strong>White’s perspective</strong><span>Positive favours White · negative favours Black</span></p>
+      <p class="evaluation-key"><strong>Lower for Chipiron · higher for you</strong><span>You play White. Chipiron plays Black. All scores use White’s perspective.</span></p>
+      <p class="fine">Played first · alternatives by score, lowest first.</p>
       <p class="fine" id="evaluation-scale"></p>
       <p class="fine" id="root-evaluation" hidden></p>
-      <div class="candidate-heading"><span>Evaluated move</span><span>Estimate</span></div>
+      <div class="comparison-key" aria-hidden="true"><span>← Black</span><span>0</span><span>White →</span></div>
+      <p class="fine" id="comparison-scale">Relative estimate scale · not win probabilities.</p>
+      <div class="candidate-heading"><span>Evaluated move · select to preview</span><span>Reported value</span></div>
       <div id="candidate-list" role="group" aria-label="Evaluated candidate moves"></div>
       <button type="button" class="text-button" id="show-candidates" hidden>Show more evaluated moves</button>
       <p class="fine" id="candidate-coverage"></p>
@@ -49,6 +53,8 @@
         <p id="preview-error" class="fine" role="alert" hidden></p>
       </div>
       <details class="evaluation-notes"><summary>How to read these estimates</summary>
+        <p>Bars compare estimates around zero, scaled to the largest absolute estimate in this reported set, including moves behind “Show all”. The scale changes between positions. A zero score alone does not prove a draw. Proven results are labelled separately and are not plotted as estimates.</p>
+        <p>The played move stays first; other moves are ordered by their reported score, lowest first. This is a display order, not a reconstruction of the engine’s decision rule. Equal scores keep their original order.</p>
         <p>Chipiron plays Black, so lower estimates generally favour its side. These are the engine’s current assessments of the reported continuations, not every legal move. A missing move has no reported evaluation; it is not necessarily worse.</p>
         <p>An estimate is an informed guess: the search checks only some continuations and can miss a good reply. It is not a win probability or a guarantee. All numbers use White’s perspective, even when Black is choosing: positive favours White and negative favours Black.</p>
         <p>Each ordinary score is labelled “estimate”. A “game-ending result” comes from a finished position; a “proven continuation” means the engine reports a forced outcome within the game rules. These labels use the engine’s evidence, not the size of the number. Rounded scores alone do not fully explain the chosen move.</p>

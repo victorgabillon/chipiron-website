@@ -176,6 +176,7 @@
     $("include-evidence").checked = session.includeEvidence;
     const evidence = session.evidence;
     $("candidate-panel").hidden = !evidence;
+    $("explore-reply").textContent = evidence ? "Compare the engine’s last reply →" : "Explore the engine’s ideas →";
     $("evidence-hint").textContent = evidence ?
       "Select a move below to inspect its resulting position. Your game stays exactly where it is." :
       session.includeEvidence ? session.busy ? "The next completed reply will include any available candidate evaluations." :
@@ -189,13 +190,15 @@
     }
     $("candidate-context").textContent = `Alternatives to Black’s last reply, after ${session.position?.labels.at(-2) || evidence.moves.at(-1) || "the starting position"}.`;
     $("evaluation-scale").textContent = evidence.scale === "material" ?
-      "Material estimate: men count as 1, kings as 2, White minus Black. Do not compare it with chess scores." :
-      "Chess uses its learned evaluator’s own scale. These numbers are neither pawns nor percentages. They compare ideas in this position, not your chance of winning.";
+      "Material: White minus Black. Men count as 1, kings as 2." :
+      "Chess’s learned scale: neither pawns nor percentages.";
     $("root-evaluation").hidden = !Number.isFinite(evidence.root_value?.score);
-    $("root-evaluation").textContent = `Position before the reply: ${scoreLabel(evidence.root_value)}. Candidate values below assess each continuation.`;
+    $("root-evaluation").textContent = `Before the reply: ${scoreLabel(evidence.root_value)}.`;
     const focused = document.activeElement?.dataset.candidate;
     $("candidate-list").replaceChildren();
-    const candidates = evidence.candidates.filter(item => item && typeof item.move === "string" && typeof item.label === "string" && Number.isFinite(item.value?.score)).slice(0, 32);
+    const candidates = evidence.candidates.filter(item => item && typeof item.move === "string" && typeof item.label === "string" && Number.isFinite(item.value?.score)).slice(0, 32)
+      .sort((a, b) => Number(Boolean(b.selected)) - Number(Boolean(a.selected)) || a.value.score - b.value.score);
+    const estimateScale = Math.max(...candidates.filter(item => item.value.certainty === "estimate").map(item => Math.abs(item.value.score)), 0);
     const shown = session.allCandidates ? candidates : candidates.slice(0, 5);
     for (const candidate of shown) {
       if (typeof candidate.move !== "string") continue;
@@ -203,6 +206,9 @@
       button.type = "button";
       button.className = "candidate-row";
       button.dataset.candidate = candidate.move;
+      button.dataset.score = String(candidate.value.score);
+      button.dataset.certainty = candidate.value.certainty;
+      button.dataset.selected = String(Boolean(candidate.selected));
       button.setAttribute("aria-pressed", String(session.preview?.move === candidate.move));
       const name = document.createElement("span");
       name.className = "candidate-name";
@@ -216,6 +222,25 @@
       value.className = "candidate-value";
       value.textContent = scoreLabel(candidate.value);
       button.append(name, value);
+      if (candidate.value.certainty === "estimate") {
+        const comparison = document.createElement("span");
+        comparison.className = "candidate-comparison";
+        comparison.setAttribute("aria-hidden", "true");
+        const bar = document.createElement("span");
+        const width = estimateScale ? Math.abs(candidate.value.score) / estimateScale * 50 : 0;
+        bar.className = candidate.value.score < 0 ? "toward-black" : "toward-white";
+        bar.style.width = `${width}%`;
+        bar.style.left = `${candidate.value.score < 0 ? 50 - width : 50}%`;
+        comparison.append(bar);
+        button.append(comparison);
+      } else {
+        const outcome = document.createElement("span");
+        outcome.className = "candidate-outcome";
+        const exact = candidate.value.exact;
+        outcome.textContent = exact?.outcome === "draw" ? "Draw" :
+          ["white", "black"].includes(exact?.winner) ? `${exact.winner === "white" ? "White" : "Black"} wins` : "Outcome reported by the engine";
+        button.append(outcome);
+      }
       button.addEventListener("click", () => previewCandidate(candidate.move, session));
       $("candidate-list").append(button);
       if (focused === candidate.move) button.focus({preventScroll: true});
@@ -464,6 +489,13 @@
     active.includeEvidence = $("include-evidence").checked;
     if (!active.includeEvidence) clearEvidence(active);
     renderEvidence();
+  });
+  $("explore-reply").addEventListener("click", event => {
+    event.preventDefault();
+    const target = active.evidence ? $("candidate-panel").querySelector("summary") : $("include-evidence");
+    if (active.evidence) $("candidate-panel").open = true;
+    target.scrollIntoView({block: "center"});
+    target.focus({preventScroll: true});
   });
   $("show-candidates").addEventListener("click", () => {
     active.allCandidates = !active.allCandidates;

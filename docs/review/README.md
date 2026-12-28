@@ -1,3 +1,40 @@
+# Current production and next educational review
+
+W6 is approved and promoted at the permanent
+[production URL](https://chipiron-759534873716.europe-west1.run.app/).
+The exact reviewed revision is `chipiron-w-52399705002-52401023251-1`, source
+`ebd1dbc`; promotion52406912032 and production monitor52407546015 passed.
+No newer branding or educational image was substituted during promotion.
+
+The **next local iteration** below incorporates F’s integrated squid branding
+(main `82c23f9f`) and improves education without another search. The link beside
+the board brings the optional control or completed comparison into keyboard focus.
+The played move stays first; other candidates sort by their original White-perspective
+scores, lowest first, with stable ties. Relative bars compare estimates only;
+engine-reported proven outcomes remain separately labelled. Selecting a row still
+previews a legal position without changing either game.
+
+| Game | Desktop | Phone |
+| --- | --- | --- |
+| Chess | [View](education-chess-desktop.png) | [View](education-chess-phone.png) |
+| Checkers | [View](education-checkers-desktop.png) | [View](education-checkers-phone.png) |
+
+These are genuine local Gunicorn/released-engine replies, captured at1280×1000
+and390×844 with phone touch emulation, not physical-device measurements. All four
+images were inspected. [Raw replies, identities and exact source/image hashes](education-capture.json)
+retain the base commit and explicitly identify the local UI changes. They are
+local design evidence, not the production image or a controlled latency benchmark.
+The fixture browser suite separately verifies ordering, unchanged raw values,
+zero/negative scores, stable ties, distinct certainty, keyboard interaction,
+independent games, no extra searches and expanded comparison at320px.
+
+W7 remains [an upstream interface proposal](../search-evidence-interface.md).
+Requirements are addressed to R and the Chipiron/Anemone owners in the existing
+shared coordination file; interface acceptance and implementation ownership are
+pending. Ordinary gameplay has no graph capture or new dependency.
+
+---
+
 # W5 / W6 visual review
 
 W5 captures below use the exact deployed source8c02008 and official engine through
@@ -10,7 +47,7 @@ the public Cloud Run preview, including real desktop and phone touch play.
 
 [Cloud Run performance and immutable identity receipt](w5-performance.json).
 
-W6 is offered for separate preview review; it is absent from the accepted W5 production image. The approved visual
+Historical W6 preview-review receipt below; W6 has since been approved and promoted as recorded above. The approved visual
 identity is preserved. Genuine released-engine replies and candidate values were
 captured through local Gunicorn, including touch input on a390px phone. Each
 alternative uses a separate read-only board; both live games remain intact.
