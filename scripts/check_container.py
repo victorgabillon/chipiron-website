@@ -2,8 +2,11 @@
 
 import argparse
 import json
+import signal
 import subprocess
+import sys
 import time
+import uuid
 from pathlib import Path
 
 
@@ -24,22 +27,25 @@ def check_image(image):
     results = []
     for port in (8080, 8091):
         start = time.monotonic()
-        container = docker(
-            "run",
-            "--detach",
-            "--network=none",
-            "--memory=768m",
-            "--cpus=1",
-            "--pids-limit=64",
-            "--read-only",
-            "--tmpfs=/tmp:rw,noexec,nosuid,size=32m",
-            "--cap-drop=ALL",
-            "--security-opt=no-new-privileges",
-            "--env",
-            f"PORT={port}",
-            image,
-        )
+        container = f"chipiron-website-check-{uuid.uuid4().hex}"
         try:
+            docker(
+                "run",
+                "--name",
+                container,
+                "--detach",
+                "--network=none",
+                "--memory=768m",
+                "--cpus=1",
+                "--pids-limit=64",
+                "--read-only",
+                "--tmpfs=/tmp:rw,noexec,nosuid,size=32m",
+                "--cap-drop=ALL",
+                "--security-opt=no-new-privileges",
+                "--env",
+                f"PORT={port}",
+                image,
+            )
             ready = """
 import time, urllib.request
 deadline = time.monotonic() + 15
@@ -75,8 +81,10 @@ while True:
             )
         finally:
             # Only the disposable container created by this invocation is retired.
-            print(docker("logs", container), file=__import__("sys").stderr)
-            docker("rm", "--force", container)
+            try:
+                print(docker("logs", container), file=sys.stderr)
+            finally:
+                docker("rm", "--force", container)
     return {
         "image_id": description["Id"],
         "image_size_bytes": description["Size"],
@@ -89,6 +97,12 @@ while True:
 
 
 if __name__ == "__main__":
+
+    def terminate(signum, _frame):
+        # GNU timeout sends SIGTERM: unwind the container's cleanup block.
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, terminate)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image")
     parser.add_argument("--output", type=Path, default=Path("work/container-receipt.json"))

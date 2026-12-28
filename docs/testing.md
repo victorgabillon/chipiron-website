@@ -7,7 +7,7 @@ python -m scripts.check_dependencies
 ruff check --no-fix .
 ruff format --check .
 git diff --check
-timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py
+timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py
 timeout 65 node tests/browser-smoke.mjs
 ```
 
@@ -17,6 +17,11 @@ They cover draw history restoration, promotions, terminal/invalid positions,
 checkers coordinates, mandatory complete captures, crowning, exhaustion/no moves,
 request limits, model damage, concurrency refusal and killed/reaped timeout children.
 No scientific training or broad upstream suite runs.
+
+The container-runner regression uses a fake Docker executable to interrupt the
+supervisor during creation/readiness and make log retrieval fail. It proves
+cleanup of the named disposable container and refusal to write a success receipt;
+it is not evidence that the actual production image works.
 
 The browser check uses existing Chrome and Node 22's native WebSocket (Node 18
 can use an already installed `ws`). Override `CHROME_BIN` and `PYTHON` if needed.
