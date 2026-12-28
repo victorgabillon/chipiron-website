@@ -1,2 +1,0 @@
-runtime: python313
-entrypoint: gunicorn -b :$PORT flaskapp.flaskapp:app

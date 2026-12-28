@@ -1,0 +1,296 @@
+/* Native Chrome/CDP smoke checks. Delayed replies are labelled fixtures. */
+import fs from "node:fs";
+
+import os from "node:os";
+
+import path from "node:path";
+
+import { spawn } from "node:child_process";
+
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+
+const WebSocketClient = globalThis.WebSocket || require("ws");
+
+const output = path.resolve("work");
+
+fs.mkdirSync(output, {
+  recursive: true
+});
+
+const checks = [], errors = [];
+
+const python = process.env.PYTHON || "python";
+
+const server = spawn(python, [ "-m", "tests.browser_server" ], {
+  stdio: [ "ignore", "pipe", "pipe" ]
+});
+
+const serverLog = fs.createWriteStream(path.join(output, "browser-server.log"));
+
+server.stderr.pipe(serverLog);
+
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "chipiron-browser-"));
+
+const chrome = spawn(process.env.CHROME_BIN || "/usr/bin/google-chrome", [ "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--disable-background-networking", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}` ], {
+  stdio: [ "ignore", "ignore", "pipe" ]
+});
+
+let socket, session;
+
+let serial = 0;
+
+const pending = new Map;
+
+const timeout = setTimeout((() => {
+  console.error("Browser check exceeded 60 seconds");
+  process.exitCode = 1;
+  server.kill();
+  chrome.kill();
+}), 6e4);
+
+const on = (target, event, callback) => target.addEventListener ? target.addEventListener(event, callback) : target.on(event, callback);
+
+try {
+  const [port, endpoint] = await Promise.all([ new Promise(((resolve, reject) => {
+    let log = "";
+    server.stdout.on("data", (d => {
+      log += d;
+      const match = log.match(/^([0-9]+)$/m);
+      if (match) resolve(match[1]);
+    }));
+    server.on("error", reject);
+    server.on("exit", (code => reject(Error(`server exited ${code}`))));
+  })), new Promise(((resolve, reject) => {
+    let log = "";
+    chrome.stderr.on("data", (d => {
+      log += d;
+      const match = log.match(/DevTools listening on (ws:\/\/\S+)/);
+      if (match) resolve(match[1]);
+    }));
+    chrome.on("error", reject);
+    chrome.on("exit", (code => reject(Error(`Chrome exited ${code}`))));
+  })) ]);
+  socket = new WebSocketClient(endpoint);
+  await new Promise(((resolve, reject) => {
+    on(socket, "open", resolve);
+    on(socket, "error", reject);
+  }));
+  on(socket, "message", (event => {
+    const message = JSON.parse(String(event.data ?? event));
+    if (message.id) {
+      const action = pending.get(message.id);
+      if (action) {
+        pending.delete(message.id);
+        message.error ? action.reject(Error(JSON.stringify(message.error))) : action.resolve(message.result);
+      }
+    } else if (message.method === "Runtime.exceptionThrown") {
+      errors.push(message.params.exceptionDetails.text);
+    }
+  }));
+  const send = (method, params = {}) => new Promise(((resolve, reject) => {
+    const id = ++serial;
+    pending.set(id, {
+      resolve: resolve,
+      reject: reject
+    });
+    socket.send(JSON.stringify({
+      id: id,
+      method: method,
+      params: params,
+      ...session ? {
+        sessionId: session
+      } : {}
+    }));
+  }));
+  const target = await send("Target.createTarget", {
+    url: "about:blank"
+  });
+  session = (await send("Target.attachToTarget", {
+    targetId: target.targetId,
+    flatten: true
+  })).sessionId;
+  await send("Page.enable");
+  await send("Runtime.enable");
+  const evaluate = async expression => {
+    const result = await send("Runtime.evaluate", {
+      expression: expression,
+      returnByValue: true,
+      awaitPromise: true
+    });
+    if (result.exceptionDetails) throw Error(JSON.stringify(result.exceptionDetails));
+    return result.result.value;
+  };
+  const wait = async (expression, label) => {
+    const until = Date.now() + 1e4;
+    while (Date.now() < until) {
+      if (await evaluate(expression)) {
+        checks.push(label);
+        return;
+      }
+      await new Promise((r => setTimeout(r, 50)));
+    }
+    throw Error(`Timed out: ${label}`);
+  };
+  const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const move = async (from, to) => {
+    await click(`[data-square="${from}"]`);
+    await click(`[data-square="${to}"]`);
+  };
+  await send("Emulation.setDeviceMetricsOverride", {
+    width: 1100,
+    height: 1e3,
+    deviceScaleFactor: 1,
+    mobile: false
+  });
+  await send("Page.navigate", {
+    url: `http://127.0.0.1:${port}/`
+  });
+  await wait("document.querySelectorAll('[data-square]').length===64 && document.getElementById('board').getAttribute('aria-busy')==='false'", "initial board and local assets");
+  await click('[data-square="e2"]');
+  await wait("document.querySelector('[data-square=\"e4\"]').classList.contains('destination')", "legal destinations");
+  await click('[data-game="chess"]');
+  await wait("document.querySelector('[data-square=\"e4\"]').classList.contains('destination')", "selected game preserves the selected piece");
+  await click('[data-square="e4"]');
+  await wait("document.getElementById('status').textContent==='Chipiron is thinking.'", "thinking state");
+  await click('[data-game="chess"]');
+  await wait("document.getElementById('status').textContent==='Chipiron is thinking.' && document.getElementById('move-count').textContent==='1 half-moves'", "selected game preserves an in-flight reply");
+  await wait("document.getElementById('move-count').textContent==='2 half-moves'", "legal fixture reply and history");
+  const chessHistory = await evaluate("document.getElementById('history').textContent");
+  await click('[data-game="chess"]');
+  if (await evaluate("document.getElementById('history').textContent") !== chessHistory) throw Error("Selected chess reset history");
+  checks.push("selected chess preserves completed history");
+  await wait("document.getElementById('elapsed').textContent==='0.000 s' && document.getElementById('response-time').textContent==='0.80 s' && !document.getElementById('search-explanation').open && document.getElementById('limit').closest('details').id==='search-explanation'", "measured times stay visible and technical limits start collapsed");
+  await click('#search-explanation summary');
+  await wait("document.getElementById('search-explanation').open && document.getElementById('search-detail').textContent.includes('excludes browser network time')", "timing explanation expands");
+  await click('#search-explanation summary');
+  await click("#undo");
+  await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", "undo pair");
+  await move("e2", "e4");
+  await wait("document.getElementById('status').textContent==='Chipiron is thinking.'", "slow reply before reset");
+  await click("#reset");
+  await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", "reset while searching");
+  await new Promise((r => setTimeout(r, 1100)));
+  if (!await evaluate("document.getElementById('move-count').textContent==='0 half-moves'")) throw Error("Stale reply overwrote reset");
+  checks.push("stale reset reply ignored");
+  await move("e2", "e4");
+  await wait("document.getElementById('status').textContent==='Chipiron is thinking.'", "slow reply before undo");
+  await click("#undo");
+  await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", "undo while searching");
+  await new Promise((r => setTimeout(r, 1100)));
+  if (!await evaluate("document.getElementById('move-count').textContent==='0 half-moves'")) throw Error("Stale reply overwrote undo");
+  checks.push("stale undo reply ignored");
+  await evaluate("document.querySelector('[data-square=\"e2\"]').focus()");
+  await send("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    key: "ArrowRight",
+    code: "ArrowRight",
+    windowsVirtualKeyCode: 39
+  });
+  if (!await evaluate("document.activeElement.dataset.square==='f2'")) throw Error("Keyboard navigation failed");
+  checks.push("keyboard navigation");
+  await send("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    key: "Escape",
+    code: "Escape",
+    windowsVirtualKeyCode: 27
+  });
+  if (!await evaluate("document.activeElement.dataset.square==='f2'")) throw Error("Escape lost board focus");
+  checks.push("Escape preserves focus");
+  await send("Emulation.setDeviceMetricsOverride", {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
+  const mobileFeedback = async label => {
+    if (!await evaluate(`(() => {const feedback=document.querySelector('.game-feedback').getBoundingClientRect();const board=document.getElementById('board').getBoundingClientRect();const status=document.getElementById('status').getBoundingClientRect();return feedback.bottom<=board.top && board.top-feedback.bottom<90 && status.width>0 && status.bottom<innerHeight;})()`)) throw Error(`Mobile feedback is not beside the board: ${label}`);
+    checks.push(label);
+  };
+  await mobileFeedback("mobile turn feedback is visible above the board");
+  await evaluate(`window.originalFetch=window.fetch; window.failOnce=true; window.fetch=(url,options)=>{if(url==='/api/move' && window.failOnce){window.failOnce=false;return Promise.resolve(new Response(JSON.stringify({error:'Fixture busy; retry.'}),{status:429}));}return window.originalFetch(url,options);}`);
+  await move("e2", "e4");
+  await wait("!document.getElementById('error').hidden && !document.getElementById('retry').hidden", "busy response exposes retry");
+  await mobileFeedback("mobile error feedback stays above the board");
+  if (!await evaluate("!!document.getElementById('error').closest('.game-feedback') && document.getElementById('error').getBoundingClientRect().height>0")) throw Error("Mobile error is hidden or detached from feedback");
+  await click("#retry");
+  await wait("document.getElementById('status').textContent==='Chipiron is thinking.' && !document.getElementById('thinking').hidden", "retry thinking feedback");
+  await mobileFeedback("mobile thinking feedback is visible above the board");
+  await wait("document.getElementById('move-count').textContent==='2 half-moves'", "retry completes move");
+  await click("#reset");
+  await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", "reset before drag");
+  await evaluate(`{const transfer=new DataTransfer();document.querySelector('[data-square="e2"]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:transfer}));document.querySelector('[data-square="e4"]').dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:transfer}));}`);
+  await wait("document.getElementById('move-count').textContent==='2 half-moves'", "drag handlers complete move");
+  await evaluate(`window.originalFetch('/_fixtures/promotion').then(r=>r.json()).then(data=>{window.scenario=data;window.sentMove=null;window.fetch=(url,options)=>{if(url==='/api/position'){const moves=JSON.parse(options.body).moves;window.sentMove=moves.at(-1);return Promise.resolve(new Response(JSON.stringify(moves.length?window.scenario.after:window.scenario.before)));}return window.originalFetch(url,options);}})`);
+  await click("#reset");
+  await wait("!!document.querySelector('[data-square=\"a7\"]').querySelector('.piece')", "promotion fixture loads");
+  await move("a7", "a8");
+  await wait("document.getElementById('choice-dialog').open && document.querySelectorAll('#choices button').length===4", "four promotion choices");
+  await evaluate("[...document.querySelectorAll('#choices button')].find(b=>b.textContent==='knight').click()");
+  await wait("window.sentMove==='a7a8n' && document.getElementById('status').textContent.startsWith('Game over')", "underpromotion and terminal display");
+  await evaluate("window.fetch=window.originalFetch");
+  await click('[data-game="checkers"]');
+  await wait("document.getElementById('board').getAttribute('aria-busy')==='false' && document.querySelectorAll('.disc').length===24", "checkers initial board");
+  const legal = await evaluate(`fetch('/api/position',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:'checkers',moves:[]})}).then(r=>r.json()).then(p=>p.legal_moves[0].path)`);
+  await move(legal[0], legal[1]);
+  await wait("document.getElementById('move-count').textContent==='2 half-moves'", "checkers move and fixture reply");
+  const checkersHistory = await evaluate("document.getElementById('history').textContent");
+  await click('[data-game="checkers"]');
+  if (await evaluate("document.getElementById('history').textContent") !== checkersHistory) throw Error("Selected checkers reset history");
+  checks.push("selected checkers preserves completed history");
+  await wait("document.querySelectorAll('#board .last').length===2", "last checkers step is highlighted");
+  await click('#flip');
+  await wait("document.querySelectorAll('#board .last').length===2", "last checkers step survives board flip");
+  await click('#flip');
+  await click('#undo');
+  await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.querySelectorAll('#board .last').length===0", "undo clears obsolete checkers highlights");
+  await evaluate(`window.originalFetch('/_fixtures/capture').then(r=>r.json()).then(data=>{window.scenario=data;window.sentMove=null;window.fetch=(url,options)=>{if(url==='/api/position'){const moves=JSON.parse(options.body).moves;window.sentMove=moves.at(-1);return Promise.resolve(new Response(JSON.stringify(moves.length?window.scenario.after:window.scenario.before)));}return window.originalFetch(url,options);}})`);
+  await click("#reset");
+  await wait("document.getElementById('move-count').textContent==='0 half-moves'", "capture fixture loads");
+  await move("c3", "e5");
+  await wait("document.getElementById('status').textContent==='Complete your capture.' && !window.sentMove", "partial jump is not submitted");
+  await click('[data-square="g7"]');
+  await wait("window.sentMove===window.scenario.move && document.getElementById('status').textContent.startsWith('Game over')", "full multi-jump and terminal display");
+  await wait("JSON.stringify([...document.querySelectorAll('#board .last')].map(b=>b.dataset.square).sort())===JSON.stringify(['c3','e5','g7'])", "complete checkers multi-jump path is highlighted");
+  await click('[data-game="checkers"]');
+  await wait("document.querySelectorAll('#board .last').length===3 && document.getElementById('status').textContent.startsWith('Game over')", "selected game preserves terminal position");
+  await evaluate("window.fetch=window.originalFetch");
+  await click('[data-game="chess"]');
+  await wait("document.getElementById('board').getAttribute('aria-busy')==='false'", "switch restores fresh chess");
+  for (const [width, name] of [ [ 1100, "desktop" ], [ 320, "mobile" ] ]) {
+    await send("Emulation.setDeviceMetricsOverride", {
+      width: width,
+      height: 1e3,
+      deviceScaleFactor: 1,
+      mobile: width < 600
+    });
+    const size = await evaluate("({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight})");
+    if (size.width > width) throw Error(`${name} overflows: ${size.width}`);
+    const shot = await send("Page.captureScreenshot", {
+      format: "png",
+      captureBeyondViewport: true,
+      clip: {
+        x: 0,
+        y: 0,
+        width: width,
+        height: size.height,
+        scale: 1
+      }
+    });
+    fs.writeFileSync(path.join(output, `website-${name}.png`), Buffer.from(shot.data, "base64"));
+    checks.push(`${name} layout`);
+  }
+  if (errors.length) throw Error(JSON.stringify(errors));
+  const receipt = {
+    status: "passed",
+    engine: "delayed legal-reply fixture; engine routes are tested separately",
+    checks: checks
+  };
+  fs.writeFileSync(path.join(output, "browser-receipt.json"), JSON.stringify(receipt, null, 2) + "\n");
+  console.log(JSON.stringify(receipt));
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
+} finally {
+  clearTimeout(timeout);
+  socket?.close();
+  server.kill();
+  chrome.kill();
+  serverLog.end();
+}

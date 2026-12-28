@@ -1,97 +1,56 @@
 # Chipiron Website
 
-Chipiron Website is a web application for playing chess against the Chipiron chess engine. It features a web interface built with Flask and Bootstrap, and integrates the [chipiron](https://github.com/victorgabillon/chipiron) chess engine for move calculation.
+Play chess and 8×8 checkers against the official **Chipiron 0.3.0** CPU wheel.
+Flask owns HTTP and presentation; Atomheart owns the rules and Chipiron/Anemone
+own search. You play White. The browser presents server-generated legal paths.
 
-## Features
+Use Python **3.14.6** on Linux x86_64. `pyproject.toml` is the maintained dependency
+declaration; `requirements.lock` and `requirements-dev.lock` are generated,
+hash-verified CPU wheel selections. They retain the release's complete dependency
+contract, including its substantial GUI/analytics dependencies. They contain no
+CUDA/NVIDIA wheels. No scientific environment is required.
 
-- Play chess in your browser with a graphical board (chessboard.js)
-- Move generation and game logic powered by the Chipiron engine
-- Responsive UI with Bootstrap
-- Move history and PGN display
-- "About" page with project information
-
-## Project Structure
-
-```
-.
-├── app.py                  # Example Flask app (not used in production)
-├── app.yaml                # Google Cloud Run deployment config
-├── Dockerfile              # Container build instructions
-├── requirements.txt        # Python dependencies
-├── flaskapp/               # Main Flask application
-│   ├── flask_app.py        # Main Flask app entrypoint
-│   ├── test_flask_app.py   # Simple test for move endpoint
-│   ├── board_test.py       # Example using python-chess
-│   ├── static/             # Static files (CSS, JS, chessboard.js)
-│   └── templates/          # HTML templates (Jinja2)
-├── MakefileForTest.mk      # Data download helper
-├── README.md               # This file
-└── ...
+```sh
+# In an approved website-only environment:
+python -m pip install --require-hashes -r requirements-dev.lock
+./scripts/run-local.sh
 ```
 
-## Getting Started
+Open http://localhost:8080. Set `PORT=8091` to choose another port.
+The launch script requires an activated environment and reports the Git identity
+with a dirty suffix when website source differs. `/version`, `/healthz`, `/readyz`
+and About identify the website, engine, revision and pinned model.
 
-### Prerequisites
+Chess uses the released neural preset with the bundled immutable model, with
+Syzygy explicitly disabled. No first-move download is needed. A missing or corrupt
+model fails startup. Checkers uses the released `CheckersTreePieceCount` preset.
+See [model provenance and license](flaskapp/models/prelu_no_bug/MODEL_LICENSE.md).
 
-- Python 3.13
-- [chipiron](https://github.com/victorgabillon/chipiron) Python package
-- (Optional) Docker for containerized deployment
+Each search runs in a fresh process, with a 500-branch stopping threshold, one CPU
+thread, a 12-second CPU limit and a 20-second wall limit. One search per Gunicorn
+instance is admitted; concurrent searches receive 429 and can be retried. Fresh
+processes isolate player/RNG state and make cancellation enforceable, at the cost
+of process/model startup on every reply. The UI shows measured selection time and
+the configured threshold; it makes no claim about an unavailable branch count or
+principal variation. One honest preset replaces the ineffective depth selector.
 
-### Local Development
+Chess history is replayed from the initial position and retained for draw rules;
+available threefold and 50-move claims are automatic, including a claim available
+with an intended move. Checkers uses mandatory forward captures for men, short
+kings, complete multi-jumps and crowning that ends the turn. No-move and exhausted
+piece positions lose. Checkers repetition/move-count draws are not adjudicated.
+Both demos stop after 512 half-moves without assigning a draw. Bodies are limited
+to 16 KiB; clients cannot choose a larger search budget or arbitrary starting state.
 
-1. **Clone the repository:**
-    ```sh
-    git clone https://github.com/victorgabillon/chipiron-website.git
-    cd chipiron-website
-    ```
+The responsive board supports click/tap, drag, arrow-key navigation, Enter/Space
+selection, promotion choice, full capture paths, undo, reset and engine retry.
+Late responses cannot overwrite a newer board intent.
 
-2. **Install dependencies:**
-    ```sh
-    pip install -r requirements.txt
-    ```
+- [Focused validation and lock updates](docs/testing.md)
+- [Container build, activation and rollback proposal](docs/deployment.md)
+- [Asset licenses](docs/assets.md)
 
-3. **Run the Flask app:**
-    ```sh
-    python flaskapp/flask_app.py
-    ```
-    The app will be available at [http://localhost:5000](http://localhost:5000).
-
-### Running with Docker
-
-1. **Build the Docker image:**
-    ```sh
-    docker build -t chipiron-website .
-    ```
-
-2. **Run the container:**
-    ```sh
-    docker run -p 8080:8080 chipiron-website
-    ```
-    The app will be available at [http://localhost:8080](http://localhost:8080).
-
-### Deploying to Google Cloud Run
-
-1. **Deploy using gcloud:**
-    ```sh
-    gcloud run deploy --allow-unauthenticated --source .
-    ```
-    See [Notes.md](Notes.md) for more deployment tips.
-
-## Usage
-
-- Open the website in your browser.
-- Play chess against the Chipiron engine.
-- Use the "About" page for more information and contact details.
-
-## License
-
-This project is licensed under the [GNU GPL v3](LICENSE).
-
-## Acknowledgements
-
-- [chipiron](https://github.com/victorgabillon/chipiron) chess engine
-- [chessboard.js](https://github.com/oakmac/chessboardjs) for the chessboard UI
-
----
-
-For questions or contributions, contact
+`Dockerfile.web` is the explicit production recipe. The historical `Dockerfile`
+is not used by CI or these commands. The old App Engine configuration and debug
+entry points were removed. Deployment and production promotion remain explicit;
+the credential-free workflow builds/tests but never publishes or deploys.

@@ -1,0 +1,51 @@
+"""Exercise the installed website and engine from outside the source checkout."""
+
+import json
+import sysconfig
+from pathlib import Path
+
+import chipiron
+
+import flaskapp
+from flaskapp.flask_app import app
+
+
+def main():
+    site_packages = Path(sysconfig.get_path("purelib")).resolve()
+    origins = {}
+    for package in (flaskapp, chipiron):
+        origin = Path(package.__file__).resolve()
+        assert origin.is_relative_to(site_packages), origin
+        origins[package.__name__] = str(origin)
+    assert not Path.cwd().joinpath("flaskapp").exists()
+    client = app.test_client()
+    for path in ("/", "/about", "/healthz", "/readyz", "/static/main.css", "/static/scripts.js"):
+        response = client.get(path)
+        assert response.status_code == 200 and response.data, path
+    samples = []
+    for game in ("chess", "checkers"):
+        initial = client.post("/api/position", json={"game": game, "moves": []}).json
+        moves = [initial["legal_moves"][0]["name"]]
+        before = client.post("/api/position", json={"game": game, "moves": moves}).json
+        response = client.post("/api/move", json={"game": game, "moves": moves})
+        assert response.status_code == 200, response.json
+        result = response.json
+        assert result["moves"][-1] in {move["name"] for move in before["legal_moves"]}
+        assert result["turn"] == "white"
+        samples.append({"game": game, "moves": result["moves"], "search": result["search"]})
+    print(
+        json.dumps(
+            {
+                "status": "passed",
+                "cwd": str(Path.cwd()),
+                "package_origins": origins,
+                "identity": client.get("/version").json,
+                "samples": samples,
+            },
+            indent=2,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

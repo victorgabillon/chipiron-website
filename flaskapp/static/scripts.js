@@ -1,197 +1,310 @@
-var board,
-  game = new Chess(),
-  statusEl = $('#status'),
-  fenEl = $('#fen'),
-  pgnEl = $('#pgn');
-
-
-// do not pick up pieces if the game is over
-// only pick up pieces for the side to move
-var onDragStart = function(source, piece, position, orientation) {
-  if (game.game_over() === true ||
-      (game.turn() === 'w' && piece.search(/^b/) !== -1) ||
-      (game.turn() === 'b' && piece.search(/^w/) !== -1)) {
-    return false;
+/* The server supplies all rules and legal paths; this file only presents choices. */
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const symbols = {
+    p: "♟",
+    r: "♜",
+    n: "♞",
+    b: "♝",
+    q: "♛",
+    k: "♚"
+  };
+  const pieceNames = {
+    p: "pawn",
+    r: "rook",
+    n: "knight",
+    b: "bishop",
+    q: "queen",
+    k: "king",
+    m: "man"
+  };
+  let game = "chess", position = null, path = [], flipped = false, busy = false;
+  let epoch = 0, controller = null, lastSearch = null;
+  function cancelRequest() {
+    epoch += 1;
+    if (controller) controller.abort();
+    controller = new AbortController;
+    path = [];
+    if ($("choice-dialog").open) $("choice-dialog").close();
+    return {
+      ticket: epoch,
+      signal: controller.signal
+    };
   }
-};
-
-var onDrop = function(source, target) {
-  // see if the move is legal
-  var move = game.move({
-    from: source,
-    to: target,
-    promotion: 'q' // NOTE: always promote to a queen for example simplicity
-  });
-
-  // illegal move
-  if (move === null) return 'snapback';
-
-  updateStatus();
-  getResponseMove();
-};
-
-// update the board position after the piece snap
-// for castling, en passant, pawn promotion
-var onSnapEnd = function() {
-    board.position(game.fen());
-};
-
-var updateStatus = function() {
-  var status = '';
-
-  var moveColor = 'White';
-  if (game.turn() === 'b') {
-    moveColor = 'Black';
+  async function post(url, moves, signal) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        game: game,
+        moves: moves
+      }),
+      signal: signal
+    });
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error("The server returned an unreadable reply. Please retry.");
+    }
+    if (!response.ok) throw new Error(data.error || "The move could not be completed. Please retry.");
+    return data;
   }
-
-  // checkmate?
-  if (game.in_checkmate() === true) {
-    status = 'Game over, ' + moveColor + ' is in checkmate.';
+  function clearError() {
+    $("error").hidden = true;
+    $("error").textContent = "";
+    $("retry").hidden = true;
   }
-
-  // draw?
-  else if (game.in_draw() === true) {
-    status = 'Game over, drawn position';
+  function showError(error, ticket) {
+    if (ticket !== epoch || error.name === "AbortError") return;
+    busy = false;
+    render();
+    $("error").textContent = error.message;
+    $("error").hidden = false;
+    $("retry").textContent = position?.turn === "black" ? "Retry engine move" : "Retry loading board";
+    $("retry").hidden = false;
   }
-
-  // game still on
-  else {
-    status = moveColor + ' to move';
-
-    // check?
-    if (game.in_check() === true) {
-      status += ', ' + moveColor + ' is in check';
+  async function engineMove(ticket, signal) {
+    busy = true;
+    render();
+    try {
+      const data = await post("/api/move", position.moves, signal);
+      if (ticket !== epoch) return;
+      position = data;
+      lastSearch = data.search;
+      busy = false;
+      render();
+    } catch (error) {
+      showError(error, ticket);
     }
   }
-
-  setStatus(status);
-  getLastCapture();
-  createTable();
-  updateScroll();
-
-  statusEl.html(status);
-  fenEl.html(game.fen());
-  pgnEl.html(game.pgn());
-};
-
-var cfg = {
-  draggable: true,
-  position: 'start',
-  onDragStart: onDragStart,
-  onDrop: onDrop,
-  onSnapEnd: onSnapEnd
-};
-
-var randomResponse = function() {
-    fen = game.fen()
-    $.get($SCRIPT_ROOT + "/move/" + fen, function(data) {
-        game.move(data, {sloppy: true});
-        // board.position(game.fen());
-        updateStatus();
-    })
-}
-
-var getResponseMove = function() {
-    var e = document.getElementById("sel1");
-    var depth = e.options[e.selectedIndex].value;
-    fen = game.fen()
-    $.get($SCRIPT_ROOT + "/move/" + fen+'/', function(data) {
-        game.move(data, {sloppy: true});
-        updateStatus();
-        // This is terrible and I should feel bad. Find some way to fix this properly.
-        // The animations would stutter when moves were returned too quick, so I added a 100ms delay before the animation
-        setTimeout(function(){ board.position(game.fen()); }, 100);
-    })
-}
-
-
-// did this based on a stackoverflow answer
-// http://stackoverflow.com/questions/29493624/cant-display-board-whereas-the-id-is-same-when-i-use-chessboard-js
-setTimeout(function() {
-    board = ChessBoard('board', cfg);
-    // updateStatus();
-}, 0);
-
-
-var setPGN = function() {
-  var table = document.getElementById("pgn");
-  var pgn = game.pgn().split(" ");
-  var move = pgn[pgn.length - 1];
-}
-
-var createTable = function() {
-
-    var pgn = game.pgn().split(" ");
-    var data = [];
-
-    for (i = 0; i < pgn.length; i += 3) {
-        var index = i / 3;
-        data[index] = {};
-        for (j = 0; j < 3; j++) {
-            var label = "";
-            if (j === 0) {
-                label = "moveNumber";
-            } else if (j === 1) {
-                label = "whiteMove";
-            } else if (j === 2) {
-                label = "blackMove";
-            }
-            if (pgn.length > i + j) {
-                data[index][label] = pgn[i + j];
-            } else {
-                data[index][label] = "";
-            }
+  async function load(moves, reply = false) {
+    const {ticket: ticket, signal: signal} = cancelRequest();
+    clearError();
+    busy = true;
+    render();
+    try {
+      const data = await post("/api/position", moves, signal);
+      if (ticket !== epoch) return;
+      position = data;
+      busy = false;
+      render();
+      if (reply && !data.outcome && data.turn === "black") await engineMove(ticket, signal);
+    } catch (error) {
+      showError(error, ticket);
+    }
+  }
+  function possible() {
+    return (position?.legal_moves || []).filter((move => path.every(((square, i) => move.path[i] === square))));
+  }
+  function destinations() {
+    return new Set(path.length ? possible().map((move => move.path[path.length])).filter(Boolean) : []);
+  }
+  function commit(move) {
+    if ($("choice-dialog").open) $("choice-dialog").close();
+    path = [];
+    clearError();
+    load([ ...position.moves, move.name ], true);
+  }
+  function choose(moves) {
+    const promotion = moves.some((move => move.promotion));
+    $("choice-title").textContent = promotion ? "Promote your pawn" : "Choose the complete path";
+    $("choices").replaceChildren();
+    for (const move of moves) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = promotion ? pieceNames[move.promotion] : move.label;
+      button.addEventListener("click", (() => commit(move)));
+      $("choices").append(button);
+    }
+    $("choice-dialog").showModal();
+  }
+  function selectSquare(square) {
+    if (busy || !position || position.turn !== "white" || position.outcome) return;
+    const piece = position.pieces[square];
+    if (destinations().has(square)) {
+      path.push(square);
+      const complete = possible().filter((move => move.path.length === path.length));
+      if (complete.length === 1) return commit(complete[0]);
+      if (complete.length > 1) return choose(complete);
+    } else if (piece?.startsWith("w")) path = path.length === 1 && path[0] === square ? [] : [ square ]; else path = [];
+    render();
+    document.querySelector(`[data-square="${square}"]`)?.focus({
+      preventScroll: true
+    });
+  }
+  function markDestinations() {
+    const next = destinations();
+    for (const button of $("board").children) {
+      const square = button.dataset.square;
+      button.classList.toggle("selected", path.includes(square));
+      button.classList.toggle("destination", next.has(square));
+      button.classList.toggle("capture-choice", next.has(square) && Boolean(position?.pieces[square]));
+      button.setAttribute("aria-pressed", String(path.includes(square)));
+    }
+  }
+  function render() {
+    $("board").setAttribute("aria-busy", String(busy));
+    $("thinking").hidden = !busy;
+    $("undo").disabled = !position?.moves.length;
+    const isChess = game === "chess";
+    $("mode-label").textContent = isChess ? "CHESS" : "8 × 8 CHECKERS";
+    $("engine-label").textContent = isChess ? "Neural evaluator" : "Piece-count evaluator";
+    $("rules").textContent = isChess ? "Standard chess. Available threefold-repetition and 50-move draws are automatically claimed. Full move history is preserved." : "Mandatory captures; full multi-jumps; men move and capture forward; short kings; crowning ends the turn. No repetition or move-count draw adjudication is provided by this adapter.";
+    const outcome = position?.outcome;
+    $("status").textContent = outcome ? outcome.result === "*" ? "Demo move limit reached" : `Game over · ${outcome.result}` : busy ? position?.turn === "black" ? "Chipiron is thinking." : "Preparing your position…" : position?.turn === "black" ? "Chipiron to move." : path.length > 1 ? "Complete your capture." : "Your move.";
+    $("message").textContent = outcome ? outcome.reason.replaceAll("_", " ") : path.length ? `Selected ${path.join(" → ")}. Choose a marked destination.` : "You play White. Chipiron plays Black.";
+    $("elapsed").textContent = lastSearch ? `${(lastSearch.elapsed_ms / 1e3).toFixed(3)} s` : "—";
+    $("response-time").textContent = lastSearch ? `${(lastSearch.request_ms / 1e3).toFixed(2)} s` : "—";
+    $("limit").textContent = lastSearch ? String(lastSearch.tree_branch_limit) : "500";
+    $("search-state").textContent = lastSearch ? "Measured" : "Awaiting a move";
+    const focused = document.activeElement?.dataset.square;
+    const keys = Array.from({
+      length: 64
+    }, ((_, index) => "abcdefgh"[index % 8] + String(8 - Math.floor(index / 8))));
+    if (flipped) keys.reverse();
+    $("board").replaceChildren();
+    const lastSquares = position?.last_move_path || [];
+    keys.forEach(((square, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.square = square;
+      button.tabIndex = square === (focused || "e2") ? 0 : -1;
+      const file = square.charCodeAt(0) - 97, rank = Number(square[1]), piece = position?.pieces[square];
+      button.className = "square" + ((file + rank) % 2 === 1 ? " dark" : "") + (lastSquares.includes(square) ? " last" : "");
+      let label = square;
+      if (piece) {
+        label += ", " + (piece[0] === "w" ? "White " : "Black ") + (isChess ? pieceNames[piece[1]] : piece[1] === "k" ? "king" : "man");
+        const token = document.createElement("span");
+        token.className = (isChess ? "piece" : "disc") + (piece[0] === "w" ? " white" : "");
+        token.setAttribute("aria-hidden", "true");
+        if (isChess) token.textContent = symbols[piece[1]]; else if (piece[1] === "k") {
+          const crown = document.createElement("span");
+          crown.className = "crown";
+          crown.textContent = "♛";
+          token.append(crown);
         }
+        button.append(token);
+      } else label += ", empty";
+      if (destinations().has(square)) label += ", legal destination";
+      button.setAttribute("aria-label", label);
+      button.draggable = Boolean(piece?.startsWith("w") && !busy && position?.turn === "white" && !outcome);
+      if (index % 8 === 0) {
+        const coordinate = document.createElement("span");
+        coordinate.className = "coordinate rank";
+        coordinate.textContent = square[1];
+        coordinate.setAttribute("aria-hidden", "true");
+        button.append(coordinate);
+      }
+      if (index >= 56) {
+        const coordinate = document.createElement("span");
+        coordinate.className = "coordinate file";
+        coordinate.textContent = square[0];
+        coordinate.setAttribute("aria-hidden", "true");
+        button.append(coordinate);
+      }
+      $("board").append(button);
+    }));
+    markDestinations();
+    $("history").replaceChildren();
+    const labels = position?.labels || [];
+    $("empty-history").hidden = labels.length > 0;
+    $("move-count").textContent = `${labels.length} half-moves`;
+    for (let i = 0; i < labels.length; i += 2) {
+      const row = document.createElement("tr");
+      for (const text of [ String(i / 2 + 1), labels[i], labels[i + 1] || "…" ]) {
+        const cell = document.createElement("td");
+        cell.textContent = text;
+        row.append(cell);
+      }
+      $("history").append(row);
     }
-
-    $('#pgn tr').not(':first').remove();
-    var html = '';
-    for (var i = 0; i < data.length; i++) {
-        html += '<tr><td>' + data[i].moveNumber + '</td><td>'
-        + data[i].whiteMove + '</td><td>'
-        + data[i].blackMove + '</td></tr>';
+  }
+  $("board").addEventListener("click", (event => {
+    const square = event.target.closest("[data-square]")?.dataset.square;
+    if (square) selectSquare(square);
+  }));
+  $("board").addEventListener("keydown", (event => {
+    const buttons = [ ...$("board").children ], index = buttons.indexOf(event.target), delta = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -8,
+      ArrowDown: 8
+    }[event.key];
+    if (event.key === "Escape") {
+      path = [];
+      render();
+      $("board").children[index]?.focus();
+      return;
     }
-
-    $('#pgn tr').first().after(html);
-}
-
-var updateScroll = function() {
-    $('#moveTable').scrollTop($('#moveTable')[0].scrollHeight);
-}
-
-var setStatus = function(status) {
-  document.getElementById("status").innerHTML = status;
-}
-
-var takeBack = function() {
-    game.undo();
-    if (game.turn() != "w") {
-        game.undo();
+    if (index < 0 || delta === undefined) return;
+    event.preventDefault();
+    const next = index + delta;
+    if (next < 0 || next >= 64 || Math.abs(delta) === 1 && Math.floor(index / 8) !== Math.floor(next / 8)) return;
+    buttons.forEach((button => button.tabIndex = -1));
+    buttons[next].tabIndex = 0;
+    buttons[next].focus();
+  }));
+  $("board").addEventListener("dragstart", (event => {
+    const button = event.target.closest("[data-square]");
+    if (!button?.draggable) {
+      event.preventDefault();
+      return;
     }
-    board.position(game.fen());
-    updateStatus();
-}
-
-var newGame = function() {
-    game.reset();
-    board.start();
-    updateStatus();
-}
-
-var getCapturedPieces = function() {
-    var history = game.history({ verbose: true });
-    for (var i = 0; i < history.length; i++) {
-        if ("captured" in history[i]) {
-            console.log(history[i]["captured"]);
-        }
-    }
-}
-
-var getLastCapture = function() {
-    var history = game.history({ verbose: true });
-    var index = history.length - 1;
-
-    if (history[index] != undefined && "captured" in history[index]) {
-        console.log(history[index]["captured"]);
-    }
-}
+    path = [ button.dataset.square ];
+    event.dataTransfer.setData("text/plain", button.dataset.square);
+    event.dataTransfer.effectAllowed = "move";
+    markDestinations();
+  }));
+  $("board").addEventListener("dragover", (event => {
+    const square = event.target.closest("[data-square]")?.dataset.square;
+    if (destinations().has(square)) event.preventDefault();
+  }));
+  $("board").addEventListener("drop", (event => {
+    event.preventDefault();
+    const square = event.target.closest("[data-square]")?.dataset.square;
+    if (square) selectSquare(square);
+  }));
+  $("reset").addEventListener("click", (() => {
+    lastSearch = null;
+    load([]);
+  }));
+  $("undo").addEventListener("click", (() => {
+    const moves = position?.moves || [];
+    const count = position?.turn === "white" ? 2 : 1;
+    lastSearch = null;
+    load(moves.slice(0, Math.max(0, moves.length - count)));
+  }));
+  $("retry").addEventListener("click", (() => {
+    if (position?.turn === "black" && !position.outcome) {
+      const {ticket: ticket, signal: signal} = cancelRequest();
+      clearError();
+      engineMove(ticket, signal);
+    } else load(position?.moves || []);
+  }));
+  $("flip").addEventListener("click", (() => {
+    flipped = !flipped;
+    render();
+  }));
+  $("cancel-choice").addEventListener("click", (() => {
+    $("choice-dialog").close();
+    path = [];
+    render();
+  }));
+  $("choice-dialog").addEventListener("cancel", (() => {
+    path = [];
+    render();
+  }));
+  document.querySelectorAll("[data-game]").forEach((button => button.addEventListener("click", (() => {
+    if (game === button.dataset.game) return;
+    game = button.dataset.game;
+    position = null;
+    lastSearch = null;
+    document.querySelectorAll("[data-game]").forEach((item => item.setAttribute("aria-pressed", String(item === button))));
+    load([]);
+  }))));
+  load([]);
+})();
