@@ -349,6 +349,11 @@ def operator(tmp_path, monkeypatch):
     monkeypatch.setattr(release, "cloud", cloud)
     monkeypatch.setattr(release, "snapshot", lambda: copy.deepcopy(release_input()["baseline"]))
     monkeypatch.setattr(release, "published_image", lambda _data, _directory: NEW_IMAGE)
+    monkeypatch.setattr(
+        release,
+        "arm_supervisor",
+        lambda _data: {"execution": "mock-supervisor", "expires_at": 86400},
+    )
     monkeypatch.setattr(release, "probe", probe)
     monkeypatch.setattr(release, "record_release", record)
     monkeypatch.setattr(
@@ -404,6 +409,60 @@ def test_preview_preserves_tag_created_during_publication(operator, monkeypatch)
     assert operator["ordinary"] == BASELINE and operator["tag"] == FOREIGN
     assert mutations(operator) == []
     assert operator["settled"] == []
+
+
+def test_preview_refuses_public_tag_without_durable_supervisor(operator, monkeypatch):
+    def failed(_data):
+        raise ValueError("Supervisor failed to start")
+
+    monkeypatch.setattr(release, "arm_supervisor", failed)
+    with pytest.raises(ValueError, match="Supervisor failed to start"):
+        run_operation(operator, release_input())
+    assert mutations(operator) == []
+    assert operator["ordinary"] == BASELINE and operator["tag"] is None
+    result = json.loads((operator["directory"] / "release.json").read_text())
+    assert result["published_image"] == NEW_IMAGE and result["status"] == "failed"
+
+
+@pytest.mark.parametrize("drift", [False, True])
+def test_supervisor_requires_reviewed_source_before_start(tmp_path, monkeypatch, drift):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "deploy").mkdir()
+    (tmp_path / "deploy/preview-supervisor.yaml").write_text("reviewed workflow\n")
+    monkeypatch.setattr(release.time, "time", lambda: 100)
+    calls = []
+
+    def command(*args):
+        calls.append(args)
+        if args[2] == "describe":
+            return json.dumps(
+                {
+                    "sourceContents": "changed" if drift else "reviewed workflow\n",
+                    "revisionId": "r1",
+                    "serviceAccount": "projects/chipironchess/serviceAccounts/"
+                    "website-supervisor@chipironchess.iam.gserviceaccount.com",
+                }
+            )
+        return json.dumps(
+            {
+                "state": "ACTIVE",
+                "name": "execution",
+                "workflowRevisionId": "r1",
+                "status": {"currentSteps": [{"routine": "observe", "step": "short_wait"}]},
+            }
+        )
+
+    monkeypatch.setattr(release, "command", command)
+    if drift:
+        with pytest.raises(ValueError, match="Supervisor source drift"):
+            release.arm_supervisor(release_input())
+        assert len(calls) == 1
+    else:
+        result = release.arm_supervisor(release_input())
+        inputs = json.loads(next(arg[7:] for arg in calls[1] if arg.startswith("--data=")))
+        assert inputs["candidate_revision"] == CANDIDATE
+        assert inputs["baseline_revision"] == BASELINE
+        assert inputs["expires_at"] == 86500 and result["expires_at"] == 86500
 
 
 @pytest.mark.parametrize(

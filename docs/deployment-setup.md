@@ -13,13 +13,16 @@ and public preview require owner authorization. Ordinary CI has no cloud identit
 | Runtime | `website-runtime@chipironchess.iam.gserviceaccount.com`; **no project roles** |
 | WIF pool / provider | `website-github` / `website-main` |
 | Deployer registry grant | `roles/artifactregistry.writer`, only regional `cloud-run-source-deploy` |
-| Deployer service grant | `roles/run.developer`, only existing service `chipiron` |
+| Deployer service grant | Custom `websiteReleaseService` from `deploy/permissions.json`, only existing service `chipiron`; no deletion, creation or IAM changes |
 | Deployer act-as grant | `roles/iam.serviceAccountUser`, only `website-runtime` |
 | Federated impersonation | `roles/iam.workloadIdentityUser`, only `website-deployer` |
+| Supervisor | `website-supervisor@chipironchess.iam.gserviceaccount.com`; custom `websitePreviewService` on `chipiron`, `websitePreviewObservation` on the project |
+| Supervisor starter | Deployer gets custom `websitePreviewStart` only on workflow `website-preview-supervisor` |
 
 Inspect existing resources/policies before adding missing identities or grants.
-Use the existing service and registry. Enable IAM Credentials/STS APIs only if
-needed and approved. Do not grant Editor/Owner, create keys or reuse the deployer
+Use the existing service and registry. Enable IAM, IAM Credentials, STS, Workflows
+and Workflow Executions APIs as part of explicitly authorized setup. Do not grant
+Editor/Owner, create keys or reuse the deployer
 at runtime. Do not change the old Compute default identity's roles: it can serve
 other workloads and needs a separately scoped cleanup.
 
@@ -49,6 +52,8 @@ principalSet://iam.googleapis.com/projects/759534873716/locations/global/workloa
 Recheck numeric repository/owner IDs during setup. The provider condition,
 service-account binding, main protection and environment review work together.
 No trust covers PRs, forks, another workflow, scheduled events or another repository.
+The job additionally requires `github.ref_protected`; environments accept only
+protected branches and the repository protects main before activation.
 [Google's deployment federation guide](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines).
 
 The pinned auth action impersonates the deployer using OIDC and requests a
@@ -88,7 +93,7 @@ five-minute GitHub ID token.
    successful promotion. Select failure notifications and configure native checks
    with the agreed recipient.
 
-None of these setup steps has been executed by preparing the files. The Python
+Integration alone does not execute setup. The Python
 guard also checks repository, main ref, manual event and activation variable.
 Do not bypass it with local personal credentials to test a rollout.
 
@@ -124,7 +129,77 @@ from this pipeline get recorded-identity and real-game checks. A legacy rollback
 makes the hourly engine check fail explicitly until a legacy contract is qualified
 or the monitor is deliberately paused. Do not report it as a qualified engine.
 
-## Remaining owner choices
+## Durable preview observation
+
+The reviewed `deploy/preview-supervisor.yaml` runs once per preview in Cloud Workflows
+(`europe-west1`). The publisher compares the deployed source with the tracked source,
+starts an execution and waits for its first successful service/traffic read **before**
+creating the public tag. The receipt retains its identity and exact workflow revision.
+It refuses to deploy without an active execution. No local process, GitHub cron,
+service-account key or human session owns the deadline.
+
+The execution accepts only a named candidate/baseline and exact package/model/source
+identity, waits up to 15 minutes for deployment, then checks every five minutes.
+An absolute expiry is at most 24 hours after arming. Removal uses a fresh service
+read and `etag`, updates only `traffic`, and removes only the owned zero-percent
+`w-preview` entry. Ordinary allocations and other tags are preserved. A foreign
+tag or candidate receiving production traffic is refused; promotion removes the
+tag itself and ends this observation. Recovery never guesses `LATEST`.
+
+Custom permissions are declared in [permissions.json](../deploy/permissions.json).
+The supervisor can read/update only this Cloud Run service, read managed metrics
+(Google scopes that permission to the project), and write its observations. It
+cannot publish images, impersonate runtime/deployer accounts, change IAM, or
+modify its own workflow. Cloud Run offers no tag-only IAM permission: the reviewed
+workflow enforces that narrower operation using a traffic-only patch and etag.
+The deployer can start/read this named workflow but cannot edit or cancel it.
+
+Create an enabled Cloud Monitoring email channel for the approved recipient and
+the log-based alert in `deploy/monitoring.json` matching terminal NOTICE/ERROR logs,
+plus a failed-execution
+metric alert to catch failures before logging. Verify the channel and a controlled
+notification before unattended handoff. Normal expiry is logged separately from
+failure. Retain the execution result and logs for completion analysis. A supervisor
+failure is an incident: inspect the service and run the original preview's Rollback
+if its tag remains. Operators can inspect it without starting another execution:
+
+```sh
+gcloud workflows executions describe EXECUTION_ID --workflow=website-preview-supervisor --location=europe-west1 --project=chipironchess
+gcloud logging read 'resource.type="workflows.googleapis.com/Workflow" AND resource.labels.workflow_id="website-preview-supervisor"' --project=chipironchess --limit=20
+```
+
+### Cost envelope
+
+For a 24-hour review with a few hundred requests, budget **about €0.50** for the
+incremental image storage, deployment startup, requests, managed metrics, bounded
+workflow steps and small logs. This assumes ordinary human review, not sustained
+public load. At published list rates, one continuously active 1-CPU/768-MiB instance
+costs about US$2.24 per day before requests/network; two cost about US$4.47. The
+supervisor therefore estimates usage conservatively from this revision's billed
+instance seconds, requests and outgoing bytes, and retires it at **€3 estimated**,
+leaving €2 of the €5 allowance for metric delay and ancillary charges. It also
+retires on an observation error rather than proceeding without cost visibility.
+
+These are estimates, not an invoice-bound cap. Metrics arrive late; Cloud Run's
+instance limit and monitoring alerts do not guarantee a monetary ceiling, and
+unexpected public egress can exceed the reserve. Do not enable a project-wide
+spending shutdown that would also stop existing production. Inspect actual billing
+after the observation. Removing the preview tag ends access, not image retention:
+roughly 1 GiB of compressed image storage continues at about US$0.10/month, subject
+to actual stored bytes, shared layers, free allowance and account currency. Old
+recovery images remain intentionally retained. The supervisor completes rather
+than running forever; its dormant definition/identities create no instance charge.
+Alert-policy pricing is currently scheduled to begin no sooner than September 2027;
+review the retained policies then. Managed metric ingestion is free; small metric
+reads/logs remain subject to the account's free allotments.
+
+[Cloud Run pricing](https://cloud.google.com/run/pricing),
+[Artifact Registry pricing](https://cloud.google.com/artifact-registry/pricing),
+[Workflows pricing](https://cloud.google.com/workflows/pricing),
+[managed metrics](https://docs.cloud.google.com/run/docs/monitoring),
+[Observability pricing](https://cloud.google.com/products/observability/pricing).
+
+## Owner choices for each activation
 
 Recommend the existing service, public tagged preview, dedicated identities above,
 one CPU/768 MiB, zero minimum and two maximum candidate instances, request billing,

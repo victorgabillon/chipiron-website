@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    if: github.ref == 'refs/heads/main' && vars.WEBSITE_DEPLOYMENT_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && github.ref_protected && vars.WEBSITE_DEPLOYMENT_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: ${{ inputs.operation == 'preview' && 'cloud-preview' || 'cloud-production' }}

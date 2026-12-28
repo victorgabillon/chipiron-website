@@ -1,6 +1,7 @@
 """One manual release workflow: preview a tested image, promote it, or roll back."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -20,6 +21,7 @@ SERVICE = "chipiron"
 REGISTRY = f"{REGION}-docker.pkg.dev/{PROJECT}/cloud-run-source-deploy/chipiron"
 PUBLIC_URL = "https://chipiron-759534873716.europe-west1.run.app"
 TAG = "w-preview"
+SUPERVISOR = "website-preview-supervisor"
 REVISION = re.compile(r"chipiron-[a-z0-9-]+\Z")
 IDENTITY_KEYS = (
     "website_commit",
@@ -206,6 +208,91 @@ def verify_preview(data, current):
     revision(data["candidate"]["revision"], data["candidate"]["digest"])
 
 
+def arm_supervisor(data):
+    """Start durable expiry before making the public tag reachable."""
+    expected_source = Path("deploy/preview-supervisor.yaml").read_text().rstrip()
+    deployed = json.loads(
+        command(
+            "gcloud",
+            "workflows",
+            "describe",
+            SUPERVISOR,
+            f"--project={PROJECT}",
+            f"--location={REGION}",
+            "--format=json",
+        )
+    )
+    require(deployed["sourceContents"].rstrip() == expected_source, "Supervisor source drift")
+    require(
+        deployed["serviceAccount"].endswith(
+            "/website-supervisor@chipironchess.iam.gserviceaccount.com"
+        ),
+        "Unexpected supervisor identity",
+    )
+    started = int(time.time())
+    inputs = {
+        "candidate_revision": data["candidate"]["revision"],
+        "baseline_revision": data["baseline"]["revision"],
+        "website_commit": data["website_commit"],
+        "engine_version": data["identity"]["engine_version"],
+        "engine_wheel_sha256": data["identity"]["engine_wheel_sha256"],
+        "model_id": data["identity"]["model_id"],
+        "started_at": started,
+        "expires_at": started + 86400,
+    }
+    execution = json.loads(
+        command(
+            "gcloud",
+            "workflows",
+            "execute",
+            SUPERVISOR,
+            f"--project={PROJECT}",
+            f"--location={REGION}",
+            "--format=json",
+            "--disable-concurrency-quota-overflow-buffering",
+            "--call-log-level=log-errors-only",
+            "--data=" + json.dumps(inputs),
+        )
+    )
+    require(execution["state"] == "ACTIVE", "Supervisor failed to start; preview refused")
+    require(
+        execution["workflowRevisionId"] == deployed["revisionId"],
+        "Supervisor revision changed while arming",
+    )
+    deadline = time.monotonic() + 60
+    while True:
+        execution = json.loads(
+            command(
+                "gcloud",
+                "workflows",
+                "executions",
+                "describe",
+                execution["name"],
+                f"--project={PROJECT}",
+                f"--location={REGION}",
+                "--format=json",
+            )
+        )
+        require(
+            execution["state"] == "ACTIVE",
+            f"Supervisor stopped before deployment: {execution['name']}",
+        )
+        steps = execution.get("status", {}).get("currentSteps", [])
+        if any(s.get("routine") == "observe" and s.get("step") == "short_wait" for s in steps):
+            break  # Input validation and a real service read/traffic check succeeded.
+        require(time.monotonic() < deadline, "Supervisor did not acknowledge the baseline")
+        time.sleep(3)
+    return {
+        "execution": execution["name"],
+        "workflow_revision": execution["workflowRevisionId"],
+        "source_sha256": hashlib.sha256(expected_source.encode()).hexdigest(),
+        "expires_at": inputs["expires_at"],
+        "initial_state": execution["state"],
+        "stop_estimate_eur": 3,
+        "allowance_eur": 5,
+    }
+
+
 def restore(data):
     old = data["baseline"]
     revision(old["revision"], old["digest"])
@@ -289,6 +376,13 @@ def execute(directory, runtime_account):
                 "Production changed during publication",
             )
             require(tagged(current) is None, "A different preview appeared during publication")
+            data["supervisor"] = arm_supervisor(data)
+            save()
+            current = service()
+            require(
+                traffic(current) == data["baseline"]["traffic"] and tagged(current) is None,
+                "Service changed while arming the supervisor",
+            )
             changed = True
             data["mutation_uncertain"] = True
             save()
@@ -363,6 +457,10 @@ def execute(directory, runtime_account):
                     f"[Review the preview]({data['preview_url']}). Ordinary traffic is unchanged.\n\n"
                 )
                 output.write(f"For Promote or Rollback, use preview run **{data['run_id']}**.\n")
+                output.write(
+                    f"\nAutonomous observation/expiry: `{data['supervisor']['execution']}`. "
+                    f"Expiry (Unix UTC): `{data['supervisor']['expires_at']}`.\n"
+                )
     return data
 
 

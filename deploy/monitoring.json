@@ -1,0 +1,40 @@
+[
+  {
+    "displayName": "Website preview observation and expiry",
+    "documentation": {
+      "mimeType": "text/markdown",
+      "content": "The dedicated website preview supervisor reported a terminal result or an incident. Review its log payload for the candidate, estimated usage and tag cleanup result. Normal NOTICE completion requires no production change. For ERROR, inspect the named Cloud Workflows execution and Cloud Run traffic. If its preview tag remains, use Website release → Rollback with the original preview run ID. Never select LATEST or promote automatically.\n\n[Supervisor executions](https://console.cloud.google.com/workflows/workflow/europe-west1/website-preview-supervisor/executions?project=chipironchess)\n\n[Release operations](https://github.com/victorgabillon/chipiron-website/actions/workflows/release.yml)"
+    },
+    "conditions": [
+      {
+        "displayName": "Preview supervisor terminal log",
+        "conditionMatchedLog": {
+          "filter": "resource.type=\"workflows.googleapis.com/Workflow\" AND resource.labels.workflow_id=\"website-preview-supervisor\" AND resource.labels.location=\"europe-west1\" AND severity>=NOTICE",
+          "labelExtractors": {"candidate_revision": "EXTRACT(jsonPayload.candidate_revision)"}
+        }
+      }
+    ],
+    "combiner": "OR",
+    "enabled": true,
+    "alertStrategy": {"notificationRateLimit": {"period": "300s"}, "autoClose": "1800s"}
+  },
+  {
+    "displayName": "Website preview supervisor execution failure",
+    "documentation": {
+      "mimeType": "text/markdown",
+      "content": "The durable preview supervisor failed or was cancelled. Its expiry may no longer be enforced. Inspect Cloud Workflows and the current Cloud Run tag/traffic immediately. Use the original preview's Rollback operation if its tag remains; do not change unrelated production traffic.\n\n[Supervisor executions](https://console.cloud.google.com/workflows/workflow/europe-west1/website-preview-supervisor/executions?project=chipironchess)"
+    },
+    "conditions": [
+      {
+        "displayName": "Non-successful supervisor execution",
+        "conditionThreshold": {
+          "filter": "resource.type=\"workflows.googleapis.com/Workflow\" AND resource.labels.workflow_id=\"website-preview-supervisor\" AND resource.labels.location=\"europe-west1\" AND metric.type=\"workflows.googleapis.com/finished_execution_count\" AND metric.labels.status!=\"SUCCEEDED\"",
+          "aggregations": [{"alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}],
+          "comparison": "COMPARISON_GT", "thresholdValue": 0, "duration": "0s", "trigger": {"count": 1}
+        }
+      }
+    ],
+    "combiner": "OR", "enabled": true,
+    "alertStrategy": {"autoClose": "1800s", "notificationPrompts": ["OPENED", "CLOSED"]}
+  }
+]

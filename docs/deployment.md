@@ -18,7 +18,7 @@ authorization at its stated boundary:
 
 | Step | Evidence and decision |
 | --- | --- |
-| 1. Publish the exact tested image | After an authorized merge, require a successful **push-to-main** consumer run for that resulting commit. Verify its retained archive, receipt and image ID; publish those bytes without rebuilding. Record the registry digest. |
+| 1. Publish the exact tested image | Select the explicitly approved successful **push-to-main** consumer run, whose commit remains an ancestor of main. Verify its retained archive, receipt and image ID; publish those bytes without rebuilding. Record the registry digest. Later deployment-only commits do not replace this candidate. |
 | 2. Authenticate narrowly | Approve the dedicated deployer/runtime identities and restricted GitHub OIDC trust described below. Keep all credentialed steps behind a reviewed, manually dispatched workflow on protected main. |
 | 3. Create a preview | Approve the bounded public preview explicitly. Deploy by digest with `--no-traffic --tag=w-preview`; verify ordinary traffic still targets the captured serving revision. |
 | 4. Verify on Cloud Run | Check digest, source, release/model and revision identity; real legal chess and checkers replies; cold/warm latency, memory and bounded concurrent requests. Retain the probe result. |
@@ -53,6 +53,14 @@ Only one preview may be staged at a time. Roll it back to retire it before stagi
 another. Promotion removes its preview tag. A later preview must be retired before
 rolling back an earlier promotion, because the pipeline refuses foreign tag drift.
 
+Every preview starts the reviewed [Cloud Workflows supervisor](../deploy/preview-supervisor.yaml)
+before creating its public tag. It observes the revision independently of GitHub
+and the operator's session, expires the tag after 24 hours, and can retire it early
+on health/identity failure or a conservative €3 usage estimate within a €5 allowance.
+The release receipt records its execution and expiry. See the
+[observation contract](deployment-setup.md#durable-preview-observation) for permissions,
+cost assumptions, drift protection and recovery. Promotion remains a separate approval.
+
 Successful operations record image/source/model/lock identities, baseline, probes
 and traffic in GitHub deployment metadata. Compact Actions receipts last 90 days;
 the durable deployment record supports normal promotion/rollback after that window.
@@ -65,14 +73,17 @@ refusing unrelated traffic/tag changes. A timed-out gcloud client does not cance
 its server operation: recovery waits for observed service generation/settlement,
 and records uncertainty if that cannot be established. The executor has a 15-minute
 limit plus five minutes for recovery. A forced runner loss can still interrupt
-cleanup; use the original preview run ID for Rollback after inspecting the retained
+cleanup; the separately armed supervisor still expires an unpromoted preview. Use
+the original preview run ID for Rollback after inspecting the retained
 receipt and server operation. Do not retry publication blindly or select `LATEST`.
 
 PR CI checks GitHub's synthetic merge commit, so its `/version` and container
 receipt identify that merge SHA, while the run metadata identifies the PR head.
 Record both. It qualifies integration with the current base, not an already
 published production image. A later authorized merge has its own identity and
-must pass main CI before its exact image can be published. PR runs do not save
+must pass main CI before its exact image can be published. An explicitly selected
+older successful main candidate remains eligible while its commit is on main and
+its artifacts remain valid. PR runs do not save
 an image archive and cannot be inputs to the proposed credentialed publisher.
 [GitHub pull-request event semantics](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request).
 
@@ -119,7 +130,7 @@ ID `1012656153`, owner ID `7643316`, `refs/heads/main`, the exact approved workf
 reference and environment subject. Reverify those IDs during setup. Grant the
 federated principal `workloadIdentityUser` only on the dedicated deployer account.
 Grant that account Artifact Registry writer only on the existing regional
-`cloud-run-source-deploy` repository, Cloud Run developer on the named service,
+`cloud-run-source-deploy` repository, the custom read/update release role on the named service,
 and service-account-user only on the new runtime identity. The workflow exchanges
 GitHub OIDC for a 30-minute service-account access token after artifact verification;
 there are no JSON service-account keys. The token is passed to gcloud through its

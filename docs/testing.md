@@ -7,7 +7,7 @@ python -m scripts.check_dependencies
 ruff check --no-fix .
 ruff format --check .
 git diff --check
-timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py
+timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py
 timeout 65 node tests/browser-smoke.mjs
 ```
 
@@ -121,3 +121,7 @@ The publisher must repeat archive verification before loading/pushing those byte
 
 See [response-time analysis](response-time.md) for the distinction between
 selection and full engine response, and the deferred persistent-worker option.
+
+The preview-supervisor regressions cover the durable workflow contract. Actual
+Workflows compilation, service-scoped IAM, observation and guarded tag retirement
+are verified during authorized setup; offline checks do not prove cloud execution.

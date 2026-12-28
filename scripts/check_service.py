@@ -24,8 +24,12 @@ def check(base, expected_commit, *, concurrent=False, cloud_concurrent=False, en
         except urllib.error.HTTPError as error:
             return error.code, json.loads(error.read())
 
+    first_http_ms = None
     for path in ("/", "/about", "/healthz", "/readyz", "/static/main.css", "/static/scripts.js"):
+        started = time.monotonic()
         status, content = request(path)
+        if first_http_ms is None:
+            first_http_ms = round((time.monotonic() - started) * 1000, 2)
         assert status == 200 and content, (path, status)
     _, identity = request("/version")
     assert identity["website_commit"] == expected_commit, identity
@@ -63,7 +67,12 @@ def check(base, expected_commit, *, concurrent=False, cloud_concurrent=False, en
             if status == 200:
                 assert result["moves"][-1] in legal and result["turn"] == "white", result
         assert request("/healthz")[0] == 200
-    return {"identity": identity, "samples": samples, "concurrent_statuses": statuses}
+    return {
+        "identity": identity,
+        "first_http_ms": first_http_ms,
+        "samples": samples,
+        "concurrent_statuses": statuses,
+    }
 
 
 if __name__ == "__main__":

@@ -1,0 +1,552 @@
+# One durable execution owns a bounded public preview. Never promotes or rewrites
+# production allocation. Cloud validation is required before activating this file.
+main:
+  params: [args]
+  steps:
+    - validate:
+        call: validate_input
+        args:
+          input: ${args}
+          now: ${sys.now()}
+    - armed:
+        call: sys.log
+        args:
+          severity: INFO
+          data:
+            event: preview_supervisor_started
+            candidate_revision: ${args.candidate_revision}
+            expires_at: ${args.expires_at}
+    - supervise:
+        try:
+          call: observe
+          args:
+            input: ${args}
+          result: result
+        except:
+          as: failure
+          steps:
+            - close_after_failure:
+                try:
+                  call: close_preview
+                  args:
+                    input: ${args}
+                  result: cleanup
+                except:
+                  as: cleanup_failure
+                  steps:
+                    - unresolved:
+                        call: sys.log
+                        args:
+                          severity: ERROR
+                          data:
+                            event: preview_supervisor_alert
+                            candidate_revision: ${args.candidate_revision}
+                            reason: supervision_and_cleanup_failed
+                            failure: ${failure}
+                            cleanup_failure: ${cleanup_failure}
+                            duration_seconds: ${sys.now() - args.started_at}
+                            website_commit: ${args.website_commit}
+                            engine_version: ${args.engine_version}
+                            engine_wheel_sha256: ${args.engine_wheel_sha256}
+                            model_id: ${args.model_id}
+                    - fail_unresolved:
+                        raise: ${cleanup_failure}
+            - alert_failure:
+                call: sys.log
+                args:
+                  severity: ERROR
+                  data:
+                    event: preview_supervisor_alert
+                    candidate_revision: ${args.candidate_revision}
+                    reason: supervision_failed
+                    failure: ${failure}
+                    cleanup: ${cleanup}
+                    duration_seconds: ${sys.now() - args.started_at}
+                    website_commit: ${args.website_commit}
+                    engine_version: ${args.engine_version}
+                    engine_wheel_sha256: ${args.engine_wheel_sha256}
+                    model_id: ${args.model_id}
+            - failed_result:
+                return:
+                  status: failed
+                  candidate_revision: ${args.candidate_revision}
+                  failure: ${failure}
+                  cleanup: ${cleanup}
+    - finished:
+        call: sys.log
+        args:
+          severity: ${if(result.status == "conservative_eur3_threshold", "ERROR", "NOTICE")}
+          data:
+            event: preview_supervisor_finished
+            candidate_revision: ${args.candidate_revision}
+            website_commit: ${args.website_commit}
+            engine_version: ${args.engine_version}
+            engine_wheel_sha256: ${args.engine_wheel_sha256}
+            model_id: ${args.model_id}
+            duration_seconds: ${sys.now() - args.started_at}
+            result: ${result}
+    - result:
+        return: ${result}
+
+validate_input:
+  params: [input, now]
+  steps:
+    - identity:
+        switch:
+          - condition: ${not text.match_regex(input.candidate_revision, "^chipiron-w-[0-9]+-[0-9]+-[0-9]+$") or not text.match_regex(input.baseline_revision, "^chipiron-[a-z0-9-]+$") or input.candidate_revision == input.baseline_revision}
+            raise: Invalid candidate or baseline revision
+          - condition: ${not text.match_regex(input.website_commit, "^[0-9a-f]{40}$") or not text.match_regex(input.engine_wheel_sha256, "^[0-9a-f]{64}$")}
+            raise: Invalid source or wheel identity
+          - condition: ${not text.match_regex(input.engine_version, "^[0-9]+[.][0-9]+[.][0-9]+$") or not text.match_regex(input.model_id, "^VictorGabillon/chipiron/.+@[0-9a-f]{40}$")}
+            raise: A released engine and pinned model are required
+          - condition: ${input.started_at < now - 300 or input.started_at > now + 60 or input.expires_at <= now or input.expires_at > input.started_at + 86400 or input.expires_at > now + 86400}
+            raise: Preview must start now and expire within 24 hours
+    - valid:
+        return: true
+
+observe:
+  params: [input]
+  steps:
+    - init:
+        assign:
+          - seen: false
+          - first_seen: 0
+          - preflight_done: false
+          - settling_since: 0
+          - observations: 0
+          - estimated_eur: 0.50
+    - guarded_observation:
+        try:
+          steps:
+            - read_service:
+                call: read_service
+                result: service
+            - inspect:
+                call: inspect_service
+                args:
+                  service: ${service}
+                  input: ${input}
+                result: plan
+            - settling:
+                switch:
+                  - condition: ${plan.state == "reconciling"}
+                    steps:
+                      - settling_start:
+                          switch:
+                            - condition: ${settling_since == 0}
+                              assign:
+                                - settling_since: ${sys.now()}
+                      - settling_bound:
+                          switch:
+                            - condition: ${seen and sys.now() >= settling_since + 300}
+                              raise: Service reconciliation blocked observation for five minutes
+                  - condition: true
+                    assign:
+                      - settling_since: 0
+            - preflight:
+                switch:
+                  - condition: ${not preflight_done and plan.state == "absent"}
+                    steps:
+                      - permission_preflight:
+                          call: http.patch
+                          args:
+                            url: https://run.googleapis.com/v2/projects/chipironchess/locations/europe-west1/services/chipiron
+                            auth:
+                              type: OAuth2
+                            query:
+                              updateMask: traffic
+                              validateOnly: true
+                            body:
+                              name: projects/chipironchess/locations/europe-west1/services/chipiron
+                              etag: ${service.etag}
+                              traffic: ${service.traffic}
+                            timeout: 30
+                      - preflight_complete:
+                          assign:
+                            - preflight_done: true
+            - state:
+                switch:
+                  - condition: ${plan.state == "promoted"}
+                    return:
+                      status: production_now_owns_candidate
+                      candidate_revision: ${input.candidate_revision}
+                      observations: ${observations}
+                      estimated_eur: ${estimated_eur}
+                      cleanup:
+                        status: production_now_owns_candidate
+                        production_changed: false
+                  - condition: ${plan.state == "absent" and seen}
+                    return:
+                      status: tag_removed_externally
+                      candidate_revision: ${input.candidate_revision}
+                      observations: ${observations}
+                      estimated_eur: ${estimated_eur}
+                      cleanup:
+                        status: absent
+                        production_changed: false
+                  - condition: ${plan.state == "absent" and sys.now() >= input.started_at + 900}
+                    return:
+                      status: preview_never_appeared
+                      candidate_revision: ${input.candidate_revision}
+                      observations: ${observations}
+                      estimated_eur: ${estimated_eur}
+                      cleanup:
+                        status: absent
+                        production_changed: false
+                  - condition: ${sys.now() >= input.expires_at - 180}
+                    next: expire
+                  - condition: ${plan.state == "absent" or plan.state == "reconciling"}
+                    next: wait_for_preview
+            - first_observation:
+                switch:
+                  - condition: ${not seen}
+                    assign:
+                      - seen: true
+                      - first_seen: ${sys.now()}
+            - billable:
+                assign:
+                  - observations: ${observations + 1}
+            - billable_time:
+                call: metric_total
+                args:
+                  input: ${input}
+                  metric: container/billable_instance_time
+                result: billable
+            - requests:
+                call: metric_total
+                args:
+                  input: ${input}
+                  metric: request_count
+                result: requests
+            - bytes_sent:
+                call: metric_total
+                args:
+                  input: ${input}
+                  metric: container/network/sent_bytes_count
+                result: bytes_sent
+            - estimate:
+                call: estimated_cost
+                args:
+                  seconds: ${billable.total}
+                  requests: ${requests.total}
+                  bytes_sent: ${bytes_sent.total}
+                result: estimated_eur
+            - stop_conditions:
+                switch:
+                  - condition: ${estimated_eur >= 3}
+                    next: budget_stop
+                  - condition: ${sys.now() > first_seen + 900 and (not billable.fresh or not requests.fresh or not bytes_sent.fresh)}
+                    raise: Preview usage metrics are missing or stale
+            - health:
+                call: http.get
+                args:
+                  url: ${plan.url + "/healthz"}
+                  timeout: 30
+            - identity:
+                call: http.get
+                args:
+                  url: ${plan.url + "/version"}
+                  timeout: 30
+                result: version
+            - verify_identity:
+                switch:
+                  - condition: ${version.body.revision != input.candidate_revision or version.body.website_commit != input.website_commit or version.body.engine_version != input.engine_version or version.body.engine_wheel_sha256 != input.engine_wheel_sha256 or version.body.model_id != input.model_id}
+                    raise: Live preview identity differs from the tested candidate
+            - wait:
+                call: sys.sleep
+                args:
+                  seconds: ${min(300, max(0, input.expires_at - 180 - sys.now()))}
+                next: read_service
+            - wait_for_preview:
+                switch:
+                  - condition: ${sys.now() >= input.started_at + 900 and not seen}
+                    raise: Preview creation did not settle within 15 minutes
+            - short_wait:
+                call: sys.sleep
+                args:
+                  seconds: ${min(15, max(0, input.expires_at - 180 - sys.now()))}
+                next: read_service
+            - budget_stop:
+                assign:
+                  - reason: conservative_eur3_threshold
+                next: stop
+            - expire:
+                assign:
+                  - reason: absolute_24h_expiry
+            - stop:
+                call: close_preview
+                args:
+                  input: ${input}
+                result: cleanup
+            - stopped:
+                return:
+                  status: ${reason}
+                  candidate_revision: ${input.candidate_revision}
+                  estimated_eur: ${estimated_eur}
+                  observations: ${observations}
+                  cleanup: ${cleanup}
+        except:
+          as: failure
+          steps:
+            - observation_failure:
+                raise:
+                  reason: observation_failed
+                  failure: ${failure}
+                  observations: ${observations}
+                  estimated_eur: ${estimated_eur}
+
+read_service:
+  steps:
+    - get:
+        try:
+          call: http.get
+          args:
+            url: https://run.googleapis.com/v2/projects/chipironchess/locations/europe-west1/services/chipiron
+            auth:
+              type: OAuth2
+            timeout: 10
+          result: response
+        retry:
+          predicate: ${http.default_retry_predicate}
+          max_retries: 5
+          backoff:
+            initial_delay: 1
+            max_delay: 5
+            multiplier: 1.25
+    - body:
+        return: ${response.body}
+
+# This pure plan is shared by observation and cleanup. Desired allocation must
+# explicitly pin the baseline; no LATEST target is ever sent back in a PATCH.
+inspect_service:
+  params: [service, input]
+  steps:
+    - reconciling:
+        switch:
+          - condition: ${default(map.get(service, "reconciling"), false)}
+            return:
+              state: reconciling
+    - init:
+        assign:
+          - observed_baseline: 0
+          - observed_total: 0
+          - promoted: false
+          - url: ""
+          - observed_tags: 0
+          - desired_baseline: 0
+          - desired_total: 0
+          - desired_tags: 0
+          - desired_pinned: true
+          - retained: []
+    - observed:
+        for:
+          value: target
+          in: ${default(map.get(service, "trafficStatuses"), [])}
+          steps:
+            - observed_tally:
+                assign:
+                  - percent: ${default(map.get(target, "percent"), 0)}
+                  - observed_total: ${observed_total + percent}
+            - classify:
+                switch:
+                  - condition: ${percent > 0 and map.get(target, "revision") == input.candidate_revision}
+                    assign:
+                      - promoted: true
+                  - condition: ${map.get(target, "revision") == input.baseline_revision}
+                    assign:
+                      - observed_baseline: ${observed_baseline + percent}
+            - tag:
+                switch:
+                  - condition: ${map.get(target, "tag") == "w-preview"}
+                    steps:
+                      - ownership:
+                          switch:
+                            - condition: ${map.get(target, "revision") != input.candidate_revision}
+                              raise: A different owner controls the preview tag
+                      - remember:
+                          assign:
+                            - observed_tags: ${observed_tags + 1}
+                            - url: ${default(map.get(target, "uri"), "")}
+    - promoted:
+        switch:
+          - condition: ${promoted}
+            return:
+              state: promoted
+          - condition: ${observed_total != 100 or observed_baseline != 100}
+            raise: Production allocation changed independently
+    - desired:
+        for:
+          value: target
+          in: ${default(map.get(service, "traffic"), [])}
+          steps:
+            - desired_tally:
+                assign:
+                  - percent: ${default(map.get(target, "percent"), 0)}
+                  - desired_total: ${desired_total + percent}
+            - positive:
+                switch:
+                  - condition: ${percent > 0}
+                    steps:
+                      - pinned:
+                          switch:
+                            - condition: ${map.get(target, "revision") != input.baseline_revision or map.get(target, "type") != "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION"}
+                              assign:
+                                - desired_pinned: false
+                      - baseline:
+                          assign:
+                            - desired_baseline: ${desired_baseline + percent}
+            - tag_or_keep:
+                switch:
+                  - condition: ${map.get(target, "tag") == "w-preview"}
+                    steps:
+                      - owned_zero:
+                          switch:
+                            - condition: ${map.get(target, "revision") != input.candidate_revision or percent != 0 or map.get(target, "type") != "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION"}
+                              raise: Refusing to remove a foreign or nonzero preview allocation
+                      - count:
+                          assign:
+                            - desired_tags: ${desired_tags + 1}
+                  - condition: true
+                    assign:
+                      - retained: ${list.concat(retained, target)}
+    - validate_plan:
+        switch:
+          - condition: ${desired_tags == 0 and observed_tags == 0}
+            return:
+              state: absent
+          - condition: ${not desired_pinned or desired_total != 100 or desired_baseline != 100 or desired_tags != 1 or observed_tags != 1}
+            raise: Preview allocation is incomplete or ambiguous
+          - condition: ${not text.match_regex(url, "^https://w-preview---[a-z0-9.-]+[.]run[.]app$") or map.get(service, "etag") == null}
+            raise: Missing trusted preview URL or service etag
+    - plan:
+        return:
+          state: active
+          url: ${url}
+          etag: ${service.etag}
+          traffic: ${retained}
+
+close_preview:
+  params: [input]
+  steps:
+    - init:
+        assign:
+          - attempts: 0
+    - latest:
+        call: read_service
+        result: service
+    - plan:
+        call: inspect_service
+        args:
+          service: ${service}
+          input: ${input}
+        result: plan
+    - no_change:
+        switch:
+          - condition: ${plan.state == "absent" or plan.state == "promoted"}
+            return:
+              status: ${plan.state}
+              production_changed: false
+          - condition: ${attempts >= 12}
+            raise: Preview cleanup did not settle after bounded retries
+          - condition: ${plan.state == "reconciling"}
+            next: retry_wait
+    - patch:
+        try:
+          call: http.patch
+          args:
+            url: https://run.googleapis.com/v2/projects/chipironchess/locations/europe-west1/services/chipiron
+            auth:
+              type: OAuth2
+            query:
+              updateMask: traffic
+            body:
+              name: projects/chipironchess/locations/europe-west1/services/chipiron
+              etag: ${plan.etag}
+              traffic: ${plan.traffic}
+            timeout: 30
+        except:
+          as: conflict
+          steps:
+            - retryable:
+                switch:
+                  - condition: ${map.get(conflict, "code") != 409 and map.get(conflict, "code") != 412 and map.get(conflict, "code") != 429 and map.get(conflict, "code") != 503}
+                    raise: ${conflict}
+    - retry_wait:
+        assign:
+          - attempts: ${attempts + 1}
+    - settle:
+        call: sys.sleep
+        args:
+          seconds: 5
+        next: latest
+
+metric_total:
+  params: [input, metric]
+  steps:
+    - filter:
+        assign:
+          - filter: ${"metric.type=\"run.googleapis.com/" + metric + "\" AND resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"chipiron\" AND resource.labels.location=\"europe-west1\" AND resource.labels.revision_name=\"" + input.candidate_revision + "\""}
+    - get:
+        call: http.get
+        args:
+          url: https://monitoring.googleapis.com/v3/projects/chipironchess/timeSeries
+          auth:
+            type: OAuth2
+          query:
+            filter: ${filter}
+            interval.startTime: ${time.format(input.started_at)}
+            interval.endTime: ${time.format(sys.now())}
+            aggregation.alignmentPeriod: 86400s
+            aggregation.perSeriesAligner: ALIGN_SUM
+            aggregation.crossSeriesReducer: REDUCE_SUM
+            pageSize: 4
+          timeout: 30
+        result: response
+    - page:
+        switch:
+          - condition: ${default(map.get(response.body, "nextPageToken"), "") != ""}
+            raise: Unexpected usage-metric pagination
+    - init:
+        assign:
+          - total: 0
+    - series:
+        for:
+          value: series
+          in: ${default(map.get(response.body, "timeSeries"), [])}
+          steps:
+            - points:
+                for:
+                  value: point
+                  in: ${series.points}
+                  steps:
+                    - accumulate:
+                        assign:
+                          - total: ${total + double(default(map.get(point.value, "doubleValue"), default(map.get(point.value, "int64Value"), 0)))}
+    # One raw point in the recent window proves freshness independently of the
+    # daily aggregate's aligned timestamp. Deliberately ignore further pages.
+    - recent:
+        call: http.get
+        args:
+          url: https://monitoring.googleapis.com/v3/projects/chipironchess/timeSeries
+          auth:
+            type: OAuth2
+          query:
+            filter: ${filter}
+            interval.startTime: ${time.format(max(input.started_at, sys.now() - 900))}
+            interval.endTime: ${time.format(sys.now())}
+            pageSize: 1
+          timeout: 30
+        result: recent
+    - result:
+        return:
+          total: ${total}
+          fresh: ${len(default(map.get(recent.body, "timeSeries"), [])) > 0}
+
+# Deliberately conservative estimate, not the billing ledger or a hard euro cap.
+# Includes startup/active time, request+logging allowance, all sent bytes, and
+# fixed registry/workflow allowance. EUR3 stops leave EUR2 of the approved buffer.
+estimated_cost:
+  params: [seconds, requests, bytes_sent]
+  steps:
+    - cost:
+        return: ${0.50 + seconds * 0.00006 + requests * 0.0000028 + bytes_sent / 1073741824 * 0.50}
