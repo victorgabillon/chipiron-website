@@ -21,8 +21,8 @@ consumer comparison, not a general playing-strength benchmark.
 | Mode | Samples | Median response | Sample p95 | Range |
 | --- | ---: | ---: | ---: | ---: |
 | Previous disposable worker | 9 | 2,089 ms | 2,521 ms | 1,955–2,521 ms |
-| Persistent worker, warm | 8 | **329 ms** | **404 ms** | 296–404 ms |
-| Persistent worker, process cold | 3 | 1,709 ms | 1,739 ms | 1,507–1,739 ms |
+| Persistent worker, warm | 8 | **337 ms** | **422 ms** | 302–422 ms |
+| Persistent worker, process cold | 3 | 2,217 ms | 2,746 ms | 1,918–2,746 ms |
 
 Response here is wall time around the engine-owner call, not browser/network HTTP
 latency. “Cold” means a newly started process; filesystem/page caches were not
@@ -30,15 +30,19 @@ flushed. Nearest-rank p95 is the maximum of these small samples, not a populatio
 latency guarantee. The one-CPU local host differs from Cloud Run’s CPU; do not
 extrapolate a public sub-second claim from these results.
 
-Warm means: validation/model integrity and position reconstruction **1.42 ms**,
-fresh player/model setup **24.95 ms**, selection **219.54 ms**, complete child work
-**344.81 ms**, complete owner request **345.11 ms**. The first import preload took
-about 1.1–1.2 seconds. Remaining child time includes legal-result checking, object
+Warm means: validation/model integrity and position reconstruction **1.64 ms**,
+fresh player/model setup **26.86 ms**, selection **223.13 ms**, complete child work
+**354.47 ms**, complete owner request **354.81 ms**. The first import preload took
+about 1.2–2.1 seconds. Remaining child time includes legal-result checking, object
 cleanup and forced cycle collection. It is not attributed entirely to model loading
-or network. No cached model or player was introduced: the measured setup is small
+or network. A separate diagnostic profile placed most warm work in search and about 61 ms
+in cleanup by subtraction; its overhead is excluded from the comparison. The
+initial profiling driver shadowed Python’s `profile` module; that driver was
+renamed and only the diagnostic was rerun, with the original failure retained.
+No cached model or player was introduced: the measured setup is small
 enough that this added state-sharing complexity is unnecessary for the local goal.
 
-Container charged-memory peaks were 327 MiB for the baseline, 216 MiB for the short
+Container charged-memory peaks were 327 MiB for the baseline, 249 MiB for the short
 persistent comparison and 267 MiB for the full lifespan check. Process high-water
 RSS grew from about 260 MiB to 328 MiB over 100 alternating searches. Cgroup charge
 and RSS count shared/file-backed pages differently and depend on page-cache state;

@@ -1,0 +1,147 @@
+{
+  "status": "passed",
+  "captured_at": "2026-12-28T18:37:05.509Z",
+  "mode": "local Gunicorn; persistent-import candidate; official released engine; genuine replies; desktop and phone touch emulation; no fixtures",
+  "preview_url": "http://127.0.0.1:8087",
+  "website_commit": "a1622b25c9748ff813e2c3de7a747ab963bf7e45",
+  "identity": {
+    "backend": "Linux CPU; Python chess boards",
+    "engine_release": "https://github.com/victorgabillon/chipiron/releases/tag/v0.3.0",
+    "engine_version": "0.3.0",
+    "engine_wheel_sha256": "ece7c27059481ccc686c0ed1d28436a36c3108b379b59f66519cf677ed9d2301",
+    "model_id": "VictorGabillon/chipiron/prelu_no_bug@aca176fab32ff2d2e560b68b9bba07687ba08618",
+    "revision": "local",
+    "tablebases": "disabled; no Syzygy files packaged",
+    "website_commit": "a1622b25c9748ff813e2c3de7a747ab963bf7e45"
+  },
+  "screenshots": [
+    {
+      "file": "w2-chess-desktop.png",
+      "game": "chess",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "full_page_height": 1161,
+      "first_move": "e2e4",
+      "legal_engine_options": [
+        "g8h6",
+        "g8f6",
+        "b8c6",
+        "b8a6",
+        "h7h6",
+        "g7g6",
+        "f7f6",
+        "e7e6",
+        "d7d6",
+        "c7c6",
+        "b7b6",
+        "a7a6",
+        "h7h5",
+        "g7g5",
+        "f7f5",
+        "e7e5",
+        "d7d5",
+        "c7c5",
+        "b7b5",
+        "a7a5"
+      ],
+      "history": "1e4e5",
+      "elapsed": "0.146 s",
+      "status": "Your move.",
+      "response_time": "2.86 s",
+      "search": "Search time measures move selection. Engine response also includes preparing the position, setting up the player and returning its result. It excludes browser network time.",
+      "sha256": "3571f06e4f539d1f3964218744dd65b6085137fbeee353e4a334d446a39eec83"
+    },
+    {
+      "file": "w2-chess-phone.png",
+      "game": "chess",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "full_page_height": 1465,
+      "first_move": "e2e4",
+      "legal_engine_options": [
+        "g8h6",
+        "g8f6",
+        "b8c6",
+        "b8a6",
+        "h7h6",
+        "g7g6",
+        "f7f6",
+        "e7e6",
+        "d7d6",
+        "c7c6",
+        "b7b6",
+        "a7a6",
+        "h7h5",
+        "g7g5",
+        "f7f5",
+        "e7e5",
+        "d7d5",
+        "c7c5",
+        "b7b5",
+        "a7a5"
+      ],
+      "history": "1e4e5",
+      "elapsed": "0.151 s",
+      "status": "Your move.",
+      "response_time": "0.29 s",
+      "search": "Search time measures move selection. Engine response also includes preparing the position, setting up the player and returning its result. It excludes browser network time.",
+      "sha256": "1995105f4a65d2c86cdcb1fbc62fbf4999d981e61073bac68a3a84faa14c1545"
+    },
+    {
+      "file": "w2-checkers-desktop.png",
+      "game": "checkers",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "full_page_height": 1161,
+      "first_move": "10-14",
+      "legal_engine_options": [
+        "20-16",
+        "21-16",
+        "21-17",
+        "22-17",
+        "22-18",
+        "23-18",
+        "23-19"
+      ],
+      "history": "1c3\u2013d4h6\u2013g5",
+      "elapsed": "0.195 s",
+      "status": "Your move.",
+      "response_time": "0.34 s",
+      "search": "Search time measures move selection. Engine response also includes preparing the position, setting up the player and returning its result. It excludes browser network time.",
+      "sha256": "a2fb739d62d4b195b0c8f386892c16752e1febc4c051d97081c8476415bf409f"
+    },
+    {
+      "file": "w2-checkers-phone.png",
+      "game": "checkers",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "full_page_height": 1465,
+      "first_move": "10-14",
+      "legal_engine_options": [
+        "20-16",
+        "21-16",
+        "21-17",
+        "22-17",
+        "22-18",
+        "23-18",
+        "23-19"
+      ],
+      "history": "1c3\u2013d4h6\u2013g5",
+      "elapsed": "0.193 s",
+      "status": "Your move.",
+      "response_time": "0.33 s",
+      "search": "Search time measures move selection. Engine response also includes preparing the position, setting up the player and returning its result. It excludes browser network time.",
+      "sha256": "ca9a6d9b917bd88d023ad1d77aebb43523d13aac86c9cf2686f645889815c4a9"
+    }
+  ],
+  "capture_assertions": "passed; Chrome temporary-profile cleanup retried separately after process exit; original log retained in work/w2-capture.log",
+  "prototype": "symbolic architecture illustration; desktop/phone stage and candidate selection checked; no gameplay instrumentation"
+}

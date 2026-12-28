@@ -130,6 +130,31 @@ def test_cpu_limit_advances_from_consumed_cpu_without_raising_hard_limit(monkeyp
         search_worker.arm_cpu_budget()
 
 
+def test_cancel_after_admission_before_start_does_not_launch_a_process(owner, monkeypatch):
+    worker, children, _ = owner
+    admitted = threading.Event()
+    proceed = threading.Event()
+    original = worker._start
+
+    def paused(deadline):
+        admitted.set()
+        assert proceed.wait(2)
+        return original(deadline)
+
+    monkeypatch.setattr(worker, "_start", paused)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(worker.search, "chess", ["e2e4"])
+        try:
+            assert admitted.wait(2)
+            worker.cancel()
+        finally:
+            proceed.set()
+        with pytest.raises(SearchFailed, match="cancelled"):
+            future.result(timeout=3)
+    assert children == []
+    assert worker.search("chess", ["e2e4"])["move"] == "e7e5"
+
+
 def test_oversized_input_cannot_block_pipe_and_releases_admission(owner):
     worker, children, _ = owner
     with pytest.raises(SearchFailed):

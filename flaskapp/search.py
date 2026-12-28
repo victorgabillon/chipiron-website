@@ -33,9 +33,13 @@ class EngineWorker:
         self._requests = 0
         self._imports_ms = 0
         self._closed = False
+        self._generation = 0
+        self._job_generation = 0
 
-    def _stop(self):
+    def _stop(self, *, cancel=False):
         with self._lifecycle:
+            if cancel:
+                self._generation += 1
             child, self._process = self._process, None
             self._requests = 0
             if child is None:
@@ -52,7 +56,7 @@ class EngineWorker:
 
     def cancel(self):
         """Cancel the current job/process; a later request starts a clean process."""
-        self._stop()
+        self._stop(cancel=True)
 
     def close(self):
         """Web-worker shutdown: refuse new jobs and reap even an active child."""
@@ -89,6 +93,8 @@ class EngineWorker:
         with self._lifecycle:
             if self._closed:
                 raise SearchFailed("The engine is shutting down.")
+            if self._job_generation != self._generation:
+                raise SearchFailed("The search was cancelled. Please retry.")
             child = self._process
             if child is None:
                 environment = {
@@ -124,8 +130,10 @@ class EngineWorker:
         return child
 
     def search(self, game, moves):
-        if not self._slot.acquire(blocking=False):
-            raise SearchBusy("The engine is busy. Please retry shortly.")
+        with self._lifecycle:
+            if not self._slot.acquire(blocking=False):
+                raise SearchBusy("The engine is busy. Please retry shortly.")
+            self._job_generation = self._generation
         started = time.monotonic()
         try:
             if self._process is not None and (
