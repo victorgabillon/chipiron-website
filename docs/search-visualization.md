@@ -206,10 +206,10 @@ Route through the existing repository owners documented in
 [Chipiron’s ecosystem guide](https://github.com/victorgabillon/chipiron/blob/main/docs/ecosystem.md):
 Chipiron owns game/player/operator integration; Anemone owns game-independent
 search, backup and checkpoint execution; Valanga owns shared protocol types.
-The current reviewed coordination document concerns Morpion scientific ownership,
-not website visualization. No visualization integration owner was established in
-those consulted documents. Do not infer ownership of this work from a scientific
-run owner. No upstream issue or external message has been posted.
+The requirements have been addressed to R and the Chipiron/Anemone maintainers in
+the existing shared coordination file. R is the current upstream integration
+contact; acceptance and a dedicated visualization implementation owner remain
+pending. This separate W7 workstream does not gate the current website iteration.
 
 > Chipiron website consumes released Chipiron 0.3.0 / Anemone 0.8.0. We can use
 > the existing Recommendation evaluation and branch_evals immediately after
@@ -227,8 +227,8 @@ run owner. No upstream issue or external message has been posted.
 > accessibility. We will compare move identity, p50/p95, CPU and peak memory with
 > capture disabled/enabled before requesting a new official release pin.
 
-Do not change a sibling checkout, couple production to local source, publish this
-request or adopt an unreleased dependency as part of this proposal. A subsequent
+Do not change a sibling checkout, couple production to local source or adopt an
+unreleased dependency as part of this proposal. A subsequent
 released package proposal must follow the website’s existing dependency-update
 and consumer-validation workflow.
 

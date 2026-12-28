@@ -1,5 +1,7 @@
 # Chipiron Website
 
+**[Play chess and checkers online](https://chipiron-759534873716.europe-west1.run.app/)**
+
 Play chess and 8×8 checkers against the official **Chipiron 0.3.0** CPU wheel.
 Flask owns HTTP and presentation; Atomheart owns the rules and Chipiron/Anemone
 own search. You play White. The browser presents server-generated legal paths.
@@ -51,8 +53,16 @@ Chess and checkers keep independent sessions while the page stays open, includin
 unfinished positions, orientation and search feedback. Late responses stay with
 their originating game and cannot overwrite a newer board intent.
 
+The optional educational panel compares genuine candidate values from the same
+completed search. Enable it before a move, then use the link beside the board.
+The played move stays first; other candidates sort by their White-perspective
+scores. Lower scores favour Chipiron's Black side. Selecting a candidate previews
+its resulting position without changing either game or starting another search.
+Estimate bars are relative comparisons, not win probabilities; reported proven
+outcomes retain separate labels. [Review the interface](docs/review/README.md).
+
 - [Focused validation and lock updates](docs/testing.md)
-- [Container build, activation and rollback proposal](docs/deployment.md)
+- [Container build, explicit deployment and rollback](docs/deployment.md)
 - [Educational search evidence proposal and prototype](docs/search-visualization.md)
 - [Asset licenses](docs/assets.md)
 
