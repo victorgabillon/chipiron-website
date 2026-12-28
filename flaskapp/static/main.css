@@ -61,25 +61,10 @@ button[hidden],[hidden] {
   flex-wrap: wrap;
   padding: 12px 0;
 }
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 25px;
-  font-weight: 750;
-  letter-spacing: -1px;
-  text-decoration: none;
-}
-.brand-mark {
-  font-size: 30px;
-  color: var(--green);
-}
-.brand-tail {
-  font-size: 13px;
-  font-weight: 450;
-  letter-spacing: 0;
-  color: var(--muted);
-  margin-left: 5px;
+.brand img {
+  display: block;
+  width: clamp(132px, 40vw, 184px);
+  height: auto;
 }
 nav {
   display: flex;
@@ -575,10 +560,8 @@ dialog h2 {
   }
   .bar {
     min-height: 56px;
+    gap: 10px;
     padding: 8px 0;
-  }
-  .brand {
-    font-size: 23px;
   }
   nav {
     gap: 15px;

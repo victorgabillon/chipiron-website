@@ -29,7 +29,11 @@ Homepage = "https://github.com/victorgabillon/chipiron-website"
 include = ["flaskapp", "flaskapp.*"]
 
 [tool.setuptools.package-data]
-flaskapp = ["templates/*.html", "static/main.css", "static/scripts.js", "models/prelu_no_bug/*", "build-info.json"]
+flaskapp = [
+    "templates/*.html", "static/main.css", "static/scripts.js",
+    "static/Chipiron.svg", "static/Chipiron-horizontal.svg",
+    "models/prelu_no_bug/*", "build-info.json",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

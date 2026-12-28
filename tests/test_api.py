@@ -25,6 +25,11 @@ def test_assets_and_identity(app):
         "/static/scripts.js",
     ]:
         assert client.get(path).status_code == 200
+    for path in ("/static/Chipiron.svg", "/static/Chipiron-horizontal.svg"):
+        asset = client.get(path)
+        assert asset.status_code == 200 and asset.mimetype == "image/svg+xml"
+        for page in ("/", "/about"):
+            assert path.encode() in client.get(page).data
     identity = client.get("/version").json
     assert identity["engine_version"] == ENGINE_VERSION
     assert identity["model_id"].endswith("@aca176fab32ff2d2e560b68b9bba07687ba08618")
