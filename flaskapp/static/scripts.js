@@ -21,11 +21,26 @@
   };
   const sessions = Object.fromEntries(["chess", "checkers"].map(game => [game, {
     game, position: null, path: [], flipped: false, busy: false,
-    epoch: 0, controller: null, lastSearch: null, error: null,
+    epoch: 0, controller: null, lastSearch: null, error: null, searchStartedAt: null,
     includeEvidence: false, evidence: null, preview: null, previewError: null,
     previewBusy: false, previewController: null, previewEpoch: 0, allCandidates: false
   }]));
   let active = sessions.chess;
+  let thinkingTimer;
+  function updateThinking() {
+    const waiting = Object.values(sessions).some(session => session.busy && session.searchStartedAt !== null);
+    if (!waiting) {
+      clearInterval(thinkingTimer);
+      thinkingTimer = null;
+    }
+    if (!active.busy || active.searchStartedAt === null) return;
+    const seconds = Math.max(0, Math.floor((performance.now() - active.searchStartedAt) / 1000));
+    $("thinking").textContent = `Waiting ${seconds} s`;
+    const message = seconds >= 4 ?
+      "Still working. Starting the engine can take around 15 seconds, occasionally longer. Your move is saved; you can switch games or use Undo." :
+      "Comparing legal replies. The first reply can take longer while the engine starts.";
+    if ($("message").textContent !== message) $("message").textContent = message;
+  }
   function cancelPreview(session = active) {
     session.previewEpoch += 1;
     session.previewController?.abort();
@@ -40,6 +55,7 @@
     session.allCandidates = false;
   }
   function cancelRequest(session = active) {
+    session.searchStartedAt = null;
     session.epoch += 1;
     if (session.controller) session.controller.abort();
     session.controller = new AbortController;
@@ -84,6 +100,8 @@
   async function engineMove(ticket, signal, session = active) {
     clearEvidence(session);
     session.busy = true;
+    session.searchStartedAt = performance.now();
+    thinkingTimer ??= setInterval(updateThinking, 1000);
     render(session);
     try {
       const data = await post("/api/move", session.position.moves, signal, session,
@@ -124,9 +142,9 @@
     if (!value || !Number.isFinite(value.score)) return "Not reported";
     const score = value.score;
     const number = `${score > 0 ? "+" : ""}${score.toFixed(3)}`;
-    if (value.certainty === "terminal") return `${number} · terminal result`;
-    if (value.certainty === "forced") return `${number} · reported forced result`;
-    return number;
+    if (value.certainty === "terminal") return `${number} · game-ending result`;
+    if (value.certainty === "forced") return `${number} · proven continuation`;
+    return `${number} · estimate`;
   }
   async function previewCandidate(move, session = active) {
     const evidence = session.evidence;
@@ -169,10 +187,10 @@
       $("candidate-list").replaceChildren();
       return;
     }
-    $("candidate-context").textContent = `Alternatives to Black’s last reply, after ${evidence.moves.at(-1) || "the starting position"}.`;
+    $("candidate-context").textContent = `Alternatives to Black’s last reply, after ${session.position?.labels.at(-2) || evidence.moves.at(-1) || "the starting position"}.`;
     $("evaluation-scale").textContent = evidence.scale === "material" ?
       "Material estimate: men count as 1, kings as 2, White minus Black. Do not compare it with chess scores." :
-      "Chess uses the neural evaluator’s own scale. These numbers are neither pawns nor percentages.";
+      "Chess uses its learned evaluator’s own scale. These numbers are neither pawns nor percentages. They compare ideas in this position, not your chance of winning.";
     $("root-evaluation").hidden = !Number.isFinite(evidence.root_value?.score);
     $("root-evaluation").textContent = `Position before the reply: ${scoreLabel(evidence.root_value)}. Candidate values below assess each continuation.`;
     const focused = document.activeElement?.dataset.candidate;
@@ -305,6 +323,8 @@
     $("retry").textContent = session.position?.turn === "black" ? "Retry engine move" : "Retry loading board";
     $("board").setAttribute("aria-busy", String(session.busy));
     $("thinking").hidden = !session.busy;
+    if (!session.busy) session.searchStartedAt = null;
+    $("thinking").textContent = "Preparing…";
     $("undo").disabled = !session.position?.moves.length;
     const isChess = session.game === "chess";
     $("mode-label").textContent = isChess ? "CHESS" : "8 × 8 CHECKERS";
@@ -313,6 +333,7 @@
     const outcome = session.position?.outcome;
     $("status").textContent = outcome ? outcome.result === "*" ? "Demo move limit reached" : `Game over · ${outcome.result}` : session.busy ? session.position?.turn === "black" ? "Chipiron is thinking." : "Preparing your position…" : session.position?.turn === "black" ? "Chipiron to move." : session.path.length > 1 ? "Complete your capture." : "Your move.";
     $("message").textContent = outcome ? outcome.reason.replaceAll("_", " ") : session.busy && session.position?.turn === "black" ? "Comparing legal replies. You can switch games while Chipiron searches." : session.path.length ? `Selected ${session.path.join(" → ")}. Choose a marked destination.` : "You play White. Chipiron plays Black.";
+    updateThinking();
     $("elapsed").textContent = session.lastSearch ? `${(session.lastSearch.elapsed_ms / 1e3).toFixed(3)} s` : "—";
     $("response-time").textContent = session.lastSearch ? `${(session.lastSearch.request_ms / 1e3).toFixed(2)} s` : "—";
     $("limit").textContent = session.lastSearch ? String(session.lastSearch.tree_branch_limit) : "500";

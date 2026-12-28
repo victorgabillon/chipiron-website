@@ -32,6 +32,21 @@ def http_fixture(monkeypatch, *, illegal=False):
             }
         else:
             return Response(b"asset")
+        if path == "/api/move" and body.get("include_evidence"):
+            value["search"]["evidence"] = {
+                "schema_version": 1,
+                "source": "released_recommendation",
+                "game": body["game"],
+                "moves": body["moves"],
+                "perspective": "white",
+                "candidates": [
+                    {
+                        "move": "e7e5",
+                        "selected": True,
+                        "value": {"score": 0.1, "certainty": "estimate"},
+                    }
+                ],
+            }
         return Response(json.dumps(value).encode())
 
     monkeypatch.setattr(check_service.urllib.request, "urlopen", request)
@@ -85,3 +100,11 @@ def test_monitor_uses_restored_identity_not_candidate(monkeypatch, tmp_path):
     del receipt["baseline"]["identity"]
     with pytest.raises(ValueError, match="Legacy rollback"):
         monitor_release.monitor(tmp_path)
+
+
+def test_evidence_qualification_is_explicit_and_preserves_old_production_probe(monkeypatch):
+    http_fixture(monkeypatch)
+    observed = check_service.check("https://fixture.run.app", "fixture", evidence=True)
+    assert all(sample["evidence"]["perspective"] == "white" for sample in observed["samples"])
+    ordinary = check_service.check("https://fixture.run.app", "fixture")
+    assert all("evidence" not in sample for sample in ordinary["samples"])

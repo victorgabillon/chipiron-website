@@ -2,13 +2,22 @@
 
 import argparse
 import json
+import math
 import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 
-def check(base, expected_commit, *, concurrent=False, cloud_concurrent=False, engine_version=None):
+def check(
+    base,
+    expected_commit,
+    *,
+    concurrent=False,
+    cloud_concurrent=False,
+    engine_version=None,
+    evidence=False,
+):
     def request(path, data=None):
         req = urllib.request.Request(
             base.rstrip("/") + path,
@@ -44,11 +53,31 @@ def check(base, expected_commit, *, concurrent=False, cloud_concurrent=False, en
         moves = [initial["legal_moves"][0]["name"]]
         _, before = request("/api/position", {"game": game, "moves": moves})
         started = time.monotonic()
-        status, result = request("/api/move", {"game": game, "moves": moves})
+        payload = {"game": game, "moves": moves}
+        if evidence:
+            payload["include_evidence"] = True
+        status, result = request("/api/move", payload)
         elapsed = round((time.monotonic() - started) * 1000, 2)
         assert status == 200, (status, result)
         assert result["moves"][-1] in {move["name"] for move in before["legal_moves"]}
         assert result["turn"] == "white" and result["search"]["tree_branch_limit"] == 500
+        if evidence:
+            observed = result["search"]["evidence"]
+            assert observed["schema_version"] == 1
+            assert observed["source"] == "released_recommendation"
+            assert observed["game"] == game and observed["moves"] == moves
+            assert observed["perspective"] == "white"
+            assert len(observed["candidates"]) <= 32
+            assert len(json.dumps(observed).encode()) <= 16384
+            legal = {move["name"] for move in before["legal_moves"]}
+            assert all(
+                candidate["move"] in legal and math.isfinite(candidate["value"]["score"])
+                for candidate in observed["candidates"]
+            )
+            assert any(
+                candidate["selected"] and candidate["move"] == result["moves"][-1]
+                for candidate in observed["candidates"]
+            )
         samples.append({"game": game, "http_ms": elapsed, **result["search"]})
     statuses = []
     if concurrent or cloud_concurrent:
@@ -83,6 +112,7 @@ if __name__ == "__main__":
     parser.add_argument("url")
     parser.add_argument("commit")
     parser.add_argument("--concurrent", action="store_true")
+    parser.add_argument("--evidence", action="store_true", help="Require W6 recommendation values")
     parser.add_argument(
         "--cloud-concurrent", action="store_true", help="Two instances may both reply"
     )
@@ -98,6 +128,7 @@ if __name__ == "__main__":
                 concurrent=args.concurrent,
                 cloud_concurrent=args.cloud_concurrent,
                 engine_version=args.engine_version,
+                evidence=args.evidence,
             ),
             indent=2,
         )

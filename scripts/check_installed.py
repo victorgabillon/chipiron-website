@@ -27,11 +27,20 @@ def main():
         initial = client.post("/api/position", json={"game": game, "moves": []}).json
         moves = [initial["legal_moves"][0]["name"]]
         before = client.post("/api/position", json={"game": game, "moves": moves}).json
-        response = client.post("/api/move", json={"game": game, "moves": moves})
+        response = client.post(
+            "/api/move", json={"game": game, "moves": moves, "include_evidence": True}
+        )
         assert response.status_code == 200, response.json
         result = response.json
         assert result["moves"][-1] in {move["name"] for move in before["legal_moves"]}
         assert result["turn"] == "white"
+        evidence = result["search"]["evidence"]
+        assert evidence["moves"] == moves and evidence["perspective"] == "white"
+        assert evidence["source"] == "released_recommendation"
+        assert any(
+            candidate["selected"] and candidate["move"] == result["moves"][-1]
+            for candidate in evidence["candidates"]
+        )
         samples.append({"game": game, "moves": result["moves"], "search": result["search"]})
     print(
         json.dumps(

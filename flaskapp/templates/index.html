@@ -7,7 +7,7 @@
 <div class="game-feedback">
   <div class="turn-row"><span class="eyebrow" id="mode-label">CHESS</span><span id="thinking" hidden>Searching…</span></div>
   <h2 id="status" role="status" aria-live="polite">Preparing the board…</h2>
-  <p id="message" class="story">You play White. Chipiron plays Black.</p>
+  <p id="message" class="story" aria-live="polite">You play White. Chipiron plays Black.</p>
   <p id="error" role="alert" hidden></p>
 </div>
 <section class="board-panel" aria-label="Game board">
@@ -30,7 +30,7 @@
   </section>
   <section class="education" aria-labelledby="education-title">
     <div class="between"><h3 id="education-title">Explore the engine’s ideas</h3><span class="tag">Optional</span></div>
-    <label class="evidence-opt-in"><input type="checkbox" id="include-evidence"> <span>Save candidate evaluations with my next replies</span></label>
+    <label class="evidence-opt-in"><input type="checkbox" id="include-evidence"> <span>Show the engine’s estimates with its next replies</span></label>
     <p class="fine" id="evidence-hint">Turn this on before your next move. It uses the completed search; exploring a move never starts another one.</p>
     <details id="candidate-panel" hidden>
       <summary>What else did Chipiron consider?</summary>
@@ -50,7 +50,8 @@
       </div>
       <details class="evaluation-notes"><summary>How to read these estimates</summary>
         <p>Chipiron plays Black, so lower estimates generally favour its side. These are the engine’s current assessments of the reported continuations, not every legal move. A missing move has no reported evaluation; it is not necessarily worse.</p>
-        <p>A finite search can overlook a good reply. An estimate is not a win probability or a guarantee. Rounded scores alone do not fully explain the chosen move. A reported forced or terminal result is labelled separately when available.</p>
+        <p>An estimate is an informed guess: the search checks only some continuations and can miss a good reply. It is not a win probability or a guarantee. All numbers use White’s perspective, even when Black is choosing: positive favours White and negative favours Black.</p>
+        <p>Each ordinary score is labelled “estimate”. A “game-ending result” comes from a finished position; a “proven continuation” means the engine reports a forced outcome within the game rules. These labels use the engine’s evidence, not the size of the number. Rounded scores alone do not fully explain the chosen move.</p>
         <p>This panel uses values returned by the released engine. It does not report a principal variation, search depth or the number of explored positions.</p>
       </details>
     </details>

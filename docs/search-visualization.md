@@ -7,10 +7,10 @@ The website owns wording, layout, interaction and JSON presentation. Anemone own
 search semantics; Chipiron owns the game/player integration. No upstream change or search trace collection is implemented. W6 adds only the
 opt-in website presentation described below.
 
-## W6 local review implementation
+## W6 candidate panel
 
-The optional candidate panel is implemented locally for review and is not included
-in the W5 production candidate. It defaults off independently for each game.
+The optional candidate panel is included in W6 and is absent from the accepted
+W5 production image. It defaults off independently for each game.
 Enabling it before a move retains only the released Recommendation's existing
 root and child values; it never starts a second search. Five candidates appear
 initially, with a button for the bounded remaining list. Selection opens a separate
@@ -221,3 +221,7 @@ Do not change a sibling checkout, couple production to local source, publish thi
 request or adopt an unreleased dependency as part of this proposal. A subsequent
 released package proposal must follow the website’s existing dependency-update
 and consumer-validation workflow.
+
+[Minimum upstream interface proposal](search-evidence-interface.md) specifies the
+optional bounded completed-search hook, semantics, ownership and adoption gates;
+it is a design document only, with no W7 implementation.

@@ -10,7 +10,7 @@ the public Cloud Run preview, including real desktop and phone touch play.
 
 [Cloud Run performance and immutable identity receipt](w5-performance.json).
 
-W6 is local only; it is absent from the exact W5 image. The approved visual
+W6 is offered for separate preview review; it is absent from the accepted W5 production image. The approved visual
 identity is preserved. Genuine released-engine replies and candidate values were
 captured through local Gunicorn, including touch input on a390px phone. Each
 alternative uses a separate read-only board; both live games remain intact.
@@ -25,13 +25,13 @@ labelled replay of genuine Recommendation values, with legal resulting positions
 White perspective and evaluator-specific limitations. It works offline and does
 not change a live game. For the actual local application, use the existing website
 environment to run `python -m gunicorn --config gunicorn.conf.py flaskapp.flask_app:app`,
-then enable **Save candidate evaluations with my next replies** before a move.
+then enable **Show the engine’s estimates with its next replies** before a move.
 No capture server is left running after review.
 
-Source base8c02008 plus local W6 changes; capture receipts and raw responses in
-`work/w6-review/receipt.json`. Source hashes and bounded off/on measurements:
+Updated capture source based on dba227d plus the integration changes; genuine
+responses and exact source hashes are retained in [the capture receipt](w6-integration-capture.json). Source hashes and bounded off/on measurements:
 [w6-measurements.json](w6-measurements.json). Browser fixtures independently passed
-67 control/race/accessibility/layout checks; screenshots use genuine engine replies.
+70 control/race/accessibility/layout checks; screenshots use genuine engine replies.
 
 ---
 

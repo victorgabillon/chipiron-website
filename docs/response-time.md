@@ -92,6 +92,34 @@ A real forced process death was followed by a fresh legal reply. Focused process
 tests additionally exercise concurrent refusal, deadlines, cancellation, shutdown,
 malformed/oversized IPC, inherited CPU ceilings and abrupt owner death.
 
+## W6 first-request investigation
+
+The owner independently measured a13.95s first production chess reply while warm
+replies stayed around1s. Retained W5 samples attribute4.6–9.6s to fresh import
+preload; fresh player/model setup is roughly80ms. A bounded local import trace
+found Torch dominated (2.13s cumulative locally), followed by the released game
+wiring/Anemone. Those host measurements do not predict Cloud Run wall time.
+
+A local source-versus-populated-bytecode experiment reduced import preload from
+2.37–2.39s to0.73–0.77s, but the cached production image using the same pip recipe
+already contained2512Torch bytecode files for2512sources. That old-image inspection
+is not exact W5 evidence. The normal candidate container receipt now records its
+actual Torch source/bytecode coverage without importing Torch for the inspection.
+We therefore do not claim recompilation will accelerate the public image and have
+not added redundant compilation, another model cache or a readiness warmer.
+Moving imports into readiness would move the wait to page startup and use startup
+CPU for visitors who never play; background warming also interacts with request
+CPU throttling. Neither removes the work without a measured tradeoff.
+
+W6 keeps the bounded import-only worker and zero minimum instances. Board-adjacent
+feedback now shows actual client waiting seconds; after4s it explains that engine
+startup can take around15s, occasionally longer, and offers switching games or
+Undo. It does not claim to know the current backend phase or invent progress.
+The counter does not rebuild the board or announce every tick to screen readers;
+the stage explanation is announced politely and independently per game.
+The existing20s engine deadline remains unchanged. This improves the first-move
+experience without claiming a cold-start speedup or increasing permanent capacity.
+
 ## Lifecycle and isolation
 
 One `EngineWorker` per Gunicorn worker owns the subprocess, one-search admission,

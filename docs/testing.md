@@ -18,7 +18,9 @@ checkers coordinates, mandatory complete captures, crowning, exhaustion/no moves
 request limits, model damage, concurrency refusal, persistent process reuse/recycling,
 killed/reaped timeout/cancelled/crashed children, web-owner death and cumulative CPU
 allowances. The ordinary CI recipe qualifies the changed production command and
-installed wheel without source imports.
+installed wheel without source imports. The installed and container checks opt in
+to actual released candidate values on their existing searches. Public production
+monitoring keeps the default request compatible with the accepted W5 API.
 No scientific training or broad upstream suite runs.
 
 The container-runner regression uses a fake Docker executable to interrupt the
