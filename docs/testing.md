@@ -39,6 +39,13 @@ timing explanations and 320/1100-pixel
 layouts. Screenshots and receipts go in ignored `work/`. These are UI evidence,
 not engine timing evidence. The test-only fixture routes are never packaged.
 
+Educational regressions additionally cover the board-adjacent discovery link,
+explicit opt-in, selected-move preservation, raw-score ordering with stable ties,
+negative/zero estimate bars, separate terminal/forced outcomes and expanded
+comparison at320px. Position previews remain search-free and game-local.
+The genuine local design captures are linked from [visual review](review/README.md);
+fixture values are presentation evidence, not real engine statistics.
+
 Verify packaging in the approved website environment, independently of the
 checkout. Install the built website wheel without resolving or replacing its
 already hash-verified dependencies:

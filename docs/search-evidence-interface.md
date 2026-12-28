@@ -37,6 +37,17 @@ The changed constraint is a public website needing bounded evidence from that
 same search before its graph is released. It does not need live debug events,
 another engine, disk traces, a debug server or access to player internals.
 
+A read-only follow-up against cached upstream main (Chipiron `a6bb138d`, Anemone
+`f66b095`) confirms these interface gaps still exist. Anemone's newer
+`latest_step_report` supplies per-iteration observations, not a completed-search
+aggregate or trace. Source inspection is not qualification of a new package;
+the website continues to use its official released dependencies.
+
+Start with constant-time actual counters and a bounded named search PV. The small
+interactive graph is a later optional capability of the same capture, only when
+bounded traversal and typed value provenance are available. No graph should delay
+the smallest useful released interface.
+
 ## Recommended API
 
 Add one keyword-only option to the normal Chipiron player call, retaining its
@@ -86,9 +97,10 @@ not a background subscription. Invalid limits fail before searching. No request
 means no evidence traversal, formatting, observer attachment or retained graph.
 
 Chipiron forwards the option through its game adapters. Anemone captures after
-the recommendation is finalized and before the exploration is dropped, using a
+its search recommendation is finalized and before the exploration is dropped, using a
 bounded extension of its snapshot machinery. Chipiron converts branch keys through
-the appropriate game adapter while the source states are still available. Keep
+the appropriate game adapter while the source states are still available, attaches
+the final player-selected name after modifiers, then delivers the detached result. Keep
 the evidence types in Chipiron initially; do not extend Valanga's broadly shared
 `Recommendation` just to carry website-specific graph data.
 
@@ -113,6 +125,7 @@ metadata; the website's existing outer HTTP and IPC bounds still apply.
 | `game` / `rules_id` | Adapter-owned game and rules/variant identifiers. No chess notation assumptions in Anemone. |
 | `root_id` | An opaque request-local runtime node ID. It is not a persistent game-position hash. |
 | `observed_counts` | Optional `tree_nodes` and `opened_branches`, read directly from the completed runtime counters with release-documented semantics. Missing counters stay absent. |
+| `search_recommended_name` / `selected_name` | Distinct game-aware names for the search recommendation and final player choice. A downstream selector modifier may change the played move. |
 | `pv` | Optional bounded sequence of named actions from the runtime's reported PV, converted against each successive game state. `pv_truncated` is independent of graph truncation. |
 | `nodes` | At most the accepted node budget; each record has an ID, optional structured `direct_value`, `backed_up_value`, `effective_value`, and explicit `effective_value_source` where available. Missing provenance is `unknown`, not inferred. |
 | `edges` | Bounded source/target node IDs and canonical game-aware action names. Each retained edge connects retained nodes. A checkers multi-jump remains one complete legal action. |
@@ -130,6 +143,13 @@ and attaches the already established package/model, seed and search-budget
 identity. A FEN or picture alone is insufficient. The upstream hook must belong to
 that exact invocation; the website must reject stale or cross-game results. The
 upstream root ID must never be presented as this application-level position digest.
+
+Chipiron's `ComposedBranchSelector` can modify the move after Anemone completes its
+search. The PV belongs to that search's reported best-branch sequence; it need not
+start with the final played move. Capture both identities at their owning stages.
+Never relabel the search PV as the played move's predicted continuation or invent
+a replacement PV by sorting candidate scores. If a modifier supplies no evidence
+of its own, explain that the final selection may include another decision rule.
 
 Structured values reuse Valanga's `score`, `certainty` and exact outcome metadata,
 with explicit evaluator perspective and scale supplied by the game integration.
@@ -183,9 +203,9 @@ are needed for this proposal.
 Ownership follows [the ecosystem contract](https://github.com/victorgabillon/chipiron/blob/main/docs/ecosystem.md):
 
 - **Chipiron maintainers** own the player hook, game adapters, action conversion,
-  fast paths and published package bridge. **P** is the existing Chipiron
-  integration coordination contact; this proposal does not assign P unrelated
-  scientific or Anemone ownership.
+  fast paths and published package bridge. **R** is the current upstream
+  integration coordination contact; P's prior integration is complete. This
+  proposal does not assign either contact new scientific or implementation work.
 - **Anemone maintainers** own bounded completed-search capture, runtime counter
   definitions, PV selection, graph identity and value provenance. Reuse its debug
   snapshot machinery without exposing an unbounded exporter as a website contract.
@@ -197,8 +217,9 @@ Ownership follows [the ecosystem contract](https://github.com/victorgabillon/chi
   accessibility, beginner explanations and released-package consumer validation.
 
 No dedicated upstream visualization owner is established by the current reviewed
-handoff. Route this proposal through those owners before upstream implementation;
-this document is not a posted issue, approval or assigned implementation task.
+handoff. W has addressed the precise requirements to R and the Chipiron/Anemone
+maintainers in the existing shared coordination file. Acceptance is pending;
+this document is not an approval or assigned implementation task.
 
 Upstream regressions should prove the hook is unused by default; on/off preserve
 the same recommendation, values, search budget and RNG continuation; unsupported

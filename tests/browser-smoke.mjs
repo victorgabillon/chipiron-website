@@ -310,7 +310,7 @@ try {
       if(body.include_evidence){
         const source=await window.educationFetch('/api/position',{...options,body:JSON.stringify({game:body.game,moves:body.moves})}).then(r=>r.json());
         window.candidateFixture=source.legal_moves.slice(0,7);
-        data.search.evidence={schema_version:1,source:'released_recommendation',game:body.game,moves:body.moves,perspective:'white',scale:'neural_estimate',root_value:{score:0.123,certainty:'estimate'},candidates:window.candidateFixture.map((m,i)=>({move:m.name,label:m.label,value:i===1?{score:-1,certainty:'forced',exact:{outcome:'win',winner:'black'}}:i===2?{score:0,certainty:'terminal',exact:{outcome:'draw'}}:{score:0.1+i/100,certainty:'estimate'},selected:m.name===data.moves.at(-1)})),truncated:true,serialization_ms:0.01};
+        data.search.evidence={schema_version:1,source:'released_recommendation',game:body.game,moves:body.moves,perspective:'white',scale:'neural_estimate',root_value:{score:0.123,certainty:'estimate'},candidates:window.candidateFixture.map((m,i)=>({move:m.name,label:m.label,value:i===1?{score:-1,certainty:'forced',exact:{outcome:'win',winner:'black'}}:i===2?{score:0,certainty:'terminal',exact:{outcome:'draw'}}:{score:i===3||i===4?-0.2:i===5?0:0.1+i/100,certainty:'estimate'},selected:m.name===data.moves.at(-1)})),truncated:true,serialization_ms:0.01};
       }
       return new Response(JSON.stringify(data));
     }
@@ -323,26 +323,51 @@ try {
     }
     return window.educationFetch(url,options);
   };`);
+  await click('#explore-reply');
+  if (!await evaluate("document.activeElement.id==='include-evidence' && !document.getElementById('include-evidence').checked && window.educationRequests.length===0")) throw Error('Discoverability link changed the opt-in or started a search');
+  checks.push('board-adjacent education link focuses the optional control without enabling it or searching');
   await click('#include-evidence');
   await move('e2','e4');
   await wait("document.getElementById('move-count').textContent==='2 half-moves' && !document.getElementById('candidate-panel').hidden", "opt-in completed reply exposes labelled candidate evidence fixture");
   if (!await evaluate("window.educationRequests.length===1 && window.educationRequests[0].include_evidence===true")) throw Error("Opt-in flag was not sent exactly once with the move");
-  await click('#candidate-panel summary');
+  await click('#explore-reply');
+  if (!await evaluate("document.getElementById('candidate-panel').open && document.activeElement===document.querySelector('#candidate-panel summary')")) throw Error('Reply link did not open and focus the comparison');
   await wait("document.querySelectorAll('.candidate-row').length===5 && !document.getElementById('show-candidates').hidden && document.getElementById('evaluation-scale').textContent.includes('neither pawns nor percentages')", "candidate rows are bounded and neural score scale is explained");
-  if (!await evaluate("document.querySelectorAll('.candidate-value')[0].textContent.includes('estimate') && document.querySelectorAll('.candidate-value')[1].textContent.includes('proven continuation') && document.querySelectorAll('.candidate-value')[2].textContent.includes('game-ending result') && document.querySelector('.evaluation-notes').textContent.includes('informed guess')")) throw Error('Estimates and proven outcomes are not clearly distinguished');
+  if (!await evaluate("document.querySelector('[data-certainty=estimate] .candidate-value').textContent.includes('estimate') && document.querySelector('[data-certainty=forced] .candidate-value').textContent.includes('proven continuation') && document.querySelector('.evaluation-notes').textContent.includes('informed guess')")) throw Error('Estimates and proven outcomes are not clearly distinguished');
   checks.push('beginner explanation and evidence certainty distinguish estimates from reported proven outcomes');
   await click('#show-candidates');
   if (!await evaluate("document.querySelectorAll('.candidate-row').length===7 && document.getElementById('candidate-coverage').textContent.includes('shortened')")) throw Error("Candidate expansion lost truncation explanation");
+  if (!await evaluate(`(()=>{
+    const rows=[...document.querySelectorAll('.candidate-row')];
+    const other=rows.filter(r=>r.dataset.selected!=='true');
+    return rows[0].dataset.selected==='true' && other.every((r,i)=>!i||Number(other[i-1].dataset.score)<=Number(r.dataset.score)) &&
+      rows.filter(r=>Number(r.dataset.score)===-0.2).map(r=>r.dataset.candidate).join()===window.candidateFixture.slice(3,5).map(m=>m.name).join() &&
+      rows.every(r=>{const c=window.candidateFixture.findIndex(m=>m.name===r.dataset.candidate);const expected=c===1?-1:c===2?0:c===3||c===4?-0.2:c===5?0:0.1+c/100;return c>=0&&Number(r.dataset.score)===expected;}) &&
+      document.querySelector('[data-certainty=terminal] .candidate-value').textContent.includes('game-ending result') &&
+      !document.querySelector('[data-certainty=forced] .candidate-comparison') && !document.querySelector('[data-certainty=terminal] .candidate-comparison') &&
+      document.querySelector('[data-certainty=forced] .candidate-outcome').textContent==='Black wins' &&
+      document.querySelector('[data-certainty=terminal] .candidate-outcome').textContent==='Draw' &&
+      [...document.querySelectorAll('.candidate-comparison > span')].every(b=>parseFloat(b.style.width)>=0&&parseFloat(b.style.width)<=50) &&
+      document.querySelector('[data-score="-0.2"] .toward-black') &&
+      document.querySelector('[data-score="0"] .candidate-comparison > span').style.width==='0%' &&
+      document.getElementById('comparison-scale').textContent.includes('not win probabilities') &&
+      document.querySelector('.evaluation-key').textContent.includes('Lower for Chipiron');
+  })()`)) throw Error('Score ordering, stable ties, selected move, comparison bounds or certainty semantics changed');
+  checks.push('played move remains first; alternatives sort by genuine White scores with stable ties; exact outcomes are not plotted as estimates');
+  await send('Emulation.setDeviceMetricsOverride',{width:320,height:1000,deviceScaleFactor:1,mobile:true});
+  if (!await evaluate("document.documentElement.scrollWidth<=320 && [...document.querySelectorAll('.candidate-row')].every(r=>r.getBoundingClientRect().width>0)")) throw Error('Expanded candidate comparison overflows a narrow phone');
+  await send('Emulation.setDeviceMetricsOverride',{width:1100,height:1000,deviceScaleFactor:1,mobile:false});
+  checks.push('expanded comparison remains readable at 320 pixels');
   const educationHistory = await evaluate("document.getElementById('history').textContent");
-  await evaluate("document.querySelector('.candidate-row').focus()");
+  await evaluate("[...document.querySelectorAll('.candidate-row')].find(r=>r.dataset.candidate===window.candidateFixture[0].name).focus()");
   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'});
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
   await wait("document.querySelectorAll('#preview-board [data-preview-square]').length===64 && document.activeElement.dataset.candidate===window.candidateFixture[0].name", "keyboard candidate opens a separate read-only board and keeps focus");
   if (await evaluate("document.getElementById('history').textContent") !== educationHistory || !await evaluate("window.educationRequests.length===1 && document.getElementById('move-count').textContent==='2 half-moves'")) throw Error("Candidate inspection mutated the game or launched a search");
   checks.push("candidate inspection uses position rendering only, preserves history and launches no search");
-  await evaluate("window.previewFailMove=window.candidateFixture[1].name;document.querySelectorAll('.candidate-row')[1].click()");
+  await evaluate("window.previewFailMove=window.candidateFixture[1].name;[...document.querySelectorAll('.candidate-row')].find(r=>r.dataset.candidate===window.candidateFixture[1].name).click()");
   await wait("!document.getElementById('preview-error').hidden && document.getElementById('error').hidden && document.getElementById('status').textContent==='Your move.'", "candidate preview errors are localized and leave gameplay ready");
-  await evaluate("window.previewFailMove=null;window.previewDelayMove=window.candidateFixture[0].name;document.querySelectorAll('.candidate-row')[0].click();document.querySelectorAll('.candidate-row')[2].click()");
+  await evaluate("window.previewFailMove=null;window.previewDelayMove=window.candidateFixture[0].name;[...document.querySelectorAll('.candidate-row')].find(r=>r.dataset.candidate===window.candidateFixture[0].name).click();[...document.querySelectorAll('.candidate-row')].find(r=>r.dataset.candidate===window.candidateFixture[2].name).click()");
   await wait("document.querySelector('.candidate-row[aria-pressed=true]').dataset.candidate===window.candidateFixture[2].name && document.querySelectorAll('#preview-board [data-preview-square]').length===64", "new candidate replaces a stale position request");
   await new Promise(r=>setTimeout(r,400));
   if (!await evaluate("document.getElementById('preview-title').textContent==='After '+window.candidateFixture[2].label")) throw Error("Delayed candidate replaced the newer preview");
