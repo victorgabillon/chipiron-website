@@ -19,7 +19,7 @@
   },
   "websitePreviewStart": {
     "title": "Start the reviewed website supervisor",
-    "description": "Inspect the named workflow and create/read executions, without editing or cancelling it.",
+    "description": "Inspect workflows and create/read executions; Google requires project scope. No editing or cancellation.",
     "stage": "GA",
     "includedPermissions": ["workflows.workflows.get", "workflows.executions.create", "workflows.executions.get"]
   }

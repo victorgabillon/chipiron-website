@@ -17,7 +17,18 @@ and public preview require owner authorization. Ordinary CI has no cloud identit
 | Deployer act-as grant | `roles/iam.serviceAccountUser`, only `website-runtime` |
 | Federated impersonation | `roles/iam.workloadIdentityUser`, only `website-deployer` |
 | Supervisor | `website-supervisor@chipironchess.iam.gserviceaccount.com`; custom `websitePreviewService` on `chipiron`, `websitePreviewObservation` on the project |
-| Supervisor starter | Deployer gets custom `websitePreviewStart` only on workflow `website-preview-supervisor` |
+| Supervisor starter | Deployer gets custom `websitePreviewStart` at project scope; requires explicit review of the scope limitation below |
+| Supervisor act-as | `roles/iam.serviceAccountUser`, only `website-runtime`; never the legacy Compute identity |
+
+Google Workflows grants IAM roles at project scope and does not support resource-name
+IAM conditions. `websitePreviewStart` contains only `workflows.workflows.get`,
+`workflows.executions.create` and `workflows.executions.get`, but those apply to
+**all present and future workflows in this project**. It cannot edit or cancel them.
+Review this scope before granting it; do not silently substitute Workflows Admin
+or the broader predefined Invoker role. The release script still checks the exact
+supervisor source, identity and revision before starting it.
+[Workflows access scope](https://docs.cloud.google.com/workflows/docs/access-control),
+[supported conditional resources](https://docs.cloud.google.com/iam/docs/conditions-resource-attributes).
 
 Inspect existing resources/policies before adding missing identities or grants.
 Use the existing service and registry. Enable IAM, IAM Credentials, STS, Workflows
@@ -149,10 +160,13 @@ tag itself and ends this observation. Recovery never guesses `LATEST`.
 Custom permissions are declared in [permissions.json](../deploy/permissions.json).
 The supervisor can read/update only this Cloud Run service, read managed metrics
 (Google scopes that permission to the project), and write its observations. It
-cannot publish images, impersonate runtime/deployer accounts, change IAM, or
-modify its own workflow. Cloud Run offers no tag-only IAM permission: the reviewed
+cannot publish images, mint runtime/deployer access tokens, change IAM, or
+modify its own workflow. Cloud Run requires `iam.serviceAccounts.actAs` even for a
+traffic-only update, so the supervisor may attach only the role-free website runtime.
+Before deployment, its `validateOnly` request includes that future template identity;
+this never mutates the service or grants access to the legacy Editor identity. Cloud Run offers no tag-only IAM permission: the reviewed
 workflow enforces that narrower operation using a traffic-only patch and etag.
-The deployer can start/read this named workflow but cannot edit or cancel it.
+The deployer's three Workflows permissions require project scope as explained above.
 
 Create an enabled Cloud Monitoring email channel for the approved recipient and
 the log-based alert in `deploy/monitoring.json` matching terminal NOTICE/ERROR logs,

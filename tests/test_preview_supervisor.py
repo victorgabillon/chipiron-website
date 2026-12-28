@@ -80,8 +80,7 @@ class Workflow:
             "default": lambda value, fallback: fallback if value is None else value,
             "choose": lambda condition, yes, no: yes if condition else no,
             "double": float,
-            "min": min,
-            "max": max,
+            "math": SimpleNamespace(min=min, max=max),
             "len": len,
             "map": SimpleNamespace(get=lambda value, key: value.get(key)),
             "list": SimpleNamespace(concat=lambda value, item: [*value, item]),
@@ -425,6 +424,13 @@ class Preview:
     def patch(self, **request):
         if request["query"].get("validateOnly"):
             self.preflights.append(copy.deepcopy(request))
+            assert request["query"] == {
+                "updateMask": "traffic,template.serviceAccount",
+                "validateOnly": True,
+            }
+            assert request["body"]["template"] == {
+                "serviceAccount": "website-runtime@chipironchess.iam.gserviceaccount.com"
+            }
             assert request["body"]["traffic"] == self.service["traffic"]
             assert request["body"]["etag"] == self.service["etag"]
             return {"body": {"name": "validated-operation"}}

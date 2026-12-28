@@ -154,12 +154,16 @@ observe:
                             auth:
                               type: OAuth2
                             query:
-                              updateMask: traffic
+                              updateMask: traffic,template.serviceAccount
                               validateOnly: true
                             body:
                               name: projects/chipironchess/locations/europe-west1/services/chipiron
                               etag: ${service.etag}
                               traffic: ${service.traffic}
+                              # Validate against the preview's dedicated identity. The
+                              # legacy template uses an Editor identity we must not act as.
+                              template:
+                                serviceAccount: website-runtime@chipironchess.iam.gserviceaccount.com
                             timeout: 30
                       - preflight_complete:
                           assign:
@@ -255,7 +259,7 @@ observe:
             - wait:
                 call: sys.sleep
                 args:
-                  seconds: ${min(300, max(0, input.expires_at - 180 - sys.now()))}
+                  seconds: ${math.min(300, math.max(0, input.expires_at - 180 - sys.now()))}
                 next: read_service
             - wait_for_preview:
                 switch:
@@ -264,7 +268,7 @@ observe:
             - short_wait:
                 call: sys.sleep
                 args:
-                  seconds: ${min(15, max(0, input.expires_at - 180 - sys.now()))}
+                  seconds: ${math.min(15, math.max(0, input.expires_at - 180 - sys.now()))}
                 next: read_service
             - budget_stop:
                 assign:
@@ -532,7 +536,7 @@ metric_total:
             type: OAuth2
           query:
             filter: ${filter}
-            interval.startTime: ${time.format(max(input.started_at, sys.now() - 900))}
+            interval.startTime: ${time.format(math.max(input.started_at, sys.now() - 900))}
             interval.endTime: ${time.format(sys.now())}
             pageSize: 1
           timeout: 30
