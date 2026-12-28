@@ -1,13 +1,17 @@
 # Working in Chipiron Website
 
-Keep HTTP routing, request validation and presentation local. Trace
-`get_move` in [the Flask app](flaskapp/flask_app.py) through
-`create_chipiron_player` and `player.select_move`; engine strategy belongs in Chipiron.
-[Dependencies](requirements.txt) and [package metadata](pyproject.toml) pin
-`chipiron==0.1.10`. Verify that version's supported boundary before changing calls;
-do not silently upgrade or transplant a newer engine API.
+Keep HTTP validation and rendering here; game rules and strategy stay in the
+released dependencies. Start at [the Flask routes](flaskapp/flask_app.py), then
+[the worker](flaskapp/search_worker.py) and [route tests](tests/test_api.py).
+The supported boundary is Chipiron 0.3.0: `state_snapshot`, `seed` and
+`recommended_name`, with `tree_branch_limit` on the released preset.
 
-Start with [the move test](flaskapp/test_flask_app.py), then check the affected
-HTTP response and a rejected request. That direct-call test alone does not prove
-route or error behavior. Preserve existing edits and report the imported engine
-version and checks; follow applicable execution and publication permissions.
+Maintain dependencies in `pyproject.toml`; regenerate and review the CPU locks
+using [the testing guide](docs/testing.md). Keep wheel/model hashes and runtime
+identity coherent. Never substitute a different evaluator or omit published
+dependencies silently. Preserve full chess history and Atomheart capture paths.
+
+Use [the focused checks](docs/testing.md), including real HTTP engine checks and
+an invalid request. Browser fixtures prove controls/races, not engine performance.
+The active recipe is `Dockerfile.web`; preserve unrelated edits to `Dockerfile`.
+Follow workspace execution, installation and publication permissions.

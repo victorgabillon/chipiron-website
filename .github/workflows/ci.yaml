@@ -1,47 +1,65 @@
-name: ci
-
+name: Website consumer checks
 on:
+  pull_request:
   push:
-    branches:
-      - main
-
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: website-checks-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ['3.13']
-
+  consumer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Free up disk space
-        run: |
-          echo "Initial disk usage:"
-          df -h
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
-          sudo rm -rf /opt/hostedtoolcache/CodeQL
-          sudo docker system prune -af || true
-          sudo apt-get clean
-          sudo rm -rf /var/lib/apt/lists/*
-          sudo rm -rf /tmp/*
-          echo "After cleanup:"
-          df -h
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Install dependencies
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14.6'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - name: Hash-verified Linux CPU dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install --upgrade tox tox-gh-actions
-          sudo apt-get update
-          sudo apt-get install -y libegl1
-          pip cache purge || true
-          df -h
-
-      - name: Run tests with tox
-        run: tox
+          python -m pip download --only-binary=:all: --require-hashes -r requirements-dev.lock -d /tmp/website-wheels
+          python -m pip install --no-index --find-links=/tmp/website-wheels --require-hashes -r requirements-dev.lock
+          python -m pip check
+          python -m scripts.check_dependencies
+      - name: Rules, HTTP routes, released engine and refusal boundaries
+        run: |
+          ruff check --no-fix .
+          ruff format --check .
+          git diff --check
+          timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py
+      - name: Packaged templates, scripts and model
+        run: |
+          python -c "from setuptools.build_meta import build_wheel; build_wheel('work/dist')"
+          python -m pip install --no-deps --target /tmp/website-package work/dist/*.whl
+          cd /tmp
+          PYTHONPATH=/tmp/website-package python -c "from flaskapp.flask_app import app; c=app.test_client(); assert all(c.get(p).status_code==200 for p in ['/', '/about', '/static/main.css', '/static/scripts.js', '/readyz'])"
+      - name: Browser controls, races and responsive layout
+        run: timeout 65 node tests/browser-smoke.mjs
+      - name: Build once and test the production command offline
+        run: |
+          docker build --build-context wheels=/tmp/website-wheels --build-arg WEBSITE_COMMIT="$GITHUB_SHA" -f Dockerfile.web -t "chipiron-website:$GITHUB_SHA" .
+          timeout 150 python scripts/check_container.py "chipiron-website:$GITHUB_SHA"
+      - name: Preserve the tested main image for explicit later publication
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker image save "chipiron-website:$GITHUB_SHA" | gzip > work/image.tar.gz
+          sha256sum work/image.tar.gz > work/image.tar.gz.sha256
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: website-evidence-${{ github.sha }}
+          path: |
+            work/browser-receipt.json
+            work/website-*.png
+            work/container-receipt.json
+            work/image.tar.gz
+            work/image.tar.gz.sha256
+          retention-days: 7
+          if-no-files-found: warn

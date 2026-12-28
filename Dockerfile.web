@@ -1,0 +1,22 @@
+FROM python:3.14.6-slim-bookworm@sha256:ff83a535339812dd72e69c93b3c48ddf7c85a324d6330af5797c82a255dbeef4
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1
+WORKDIR /app
+COPY requirements.lock /app/requirements.lock
+# The named wheels context contains only the approved, hash-verified CPU wheels.
+# Mount it during installation; never retain the wheelhouse in the image.
+RUN --mount=type=bind,from=wheels,source=.,target=/wheels \
+    python -m pip install --no-cache-dir --no-index --find-links=/wheels \
+    --require-hashes -r requirements.lock && python -m pip check
+COPY flaskapp/__init__.py flaskapp/flask_app.py flaskapp/games.py flaskapp/identity.py flaskapp/search.py flaskapp/search_worker.py /app/flaskapp/
+COPY flaskapp/templates /app/flaskapp/templates
+COPY flaskapp/static/main.css flaskapp/static/scripts.js /app/flaskapp/static/
+COPY flaskapp/models /app/flaskapp/models
+COPY gunicorn.conf.py /app/gunicorn.conf.py
+ARG WEBSITE_COMMIT
+RUN python -c 'import json,re,sys; from pathlib import Path; sha=sys.argv[1]; assert re.fullmatch("[0-9a-f]{40}",sha), "WEBSITE_COMMIT must be a full Git SHA"; Path("flaskapp/build-info.json").write_text(json.dumps({"website_commit":sha})+"\n")' "$WEBSITE_COMMIT" \
+    && groupadd --gid 10001 web && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin web
+LABEL org.opencontainers.image.source="https://github.com/victorgabillon/chipiron-website" \
+      org.opencontainers.image.revision=$WEBSITE_COMMIT
+USER 10001:10001
+EXPOSE 8080
+CMD ["gunicorn", "--config", "gunicorn.conf.py", "flaskapp.flask_app:app"]

@@ -1,0 +1,76 @@
+# Consumer validation
+
+Run from the website checkout in its approved Python 3.14.6 environment:
+
+```sh
+python -m scripts.check_dependencies
+ruff check --no-fix .
+ruff format --check .
+git diff --check
+timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py
+timeout 65 node tests/browser-smoke.mjs
+```
+
+The Python checks exercise installed Chipiron 0.3.0 through both real Flask move
+routes, not an engine mock. They validate legality rather than an expected move.
+They cover draw history restoration, promotions, terminal/invalid positions,
+checkers coordinates, mandatory complete captures, crowning, exhaustion/no moves,
+request limits, model damage, concurrency refusal and killed/reaped timeout children.
+No scientific training or broad upstream suite runs.
+
+The browser check uses existing Chrome and Node 22's native WebSocket (Node 18
+can use an already installed `ws`). Override `CHROME_BIN` and `PYTHON` if needed.
+It starts its own loopback server and labels delayed legal replies and special
+positions as fixtures. It checks click, drag handlers, keyboard, promotion,
+full multi-jumps, terminal display, retry, undo/reset races and 320/1100-pixel
+layouts. Screenshots and receipts go in ignored `work/`. These are UI evidence,
+not engine timing evidence. The test-only fixture routes are never packaged.
+
+Verify packaging independently of the checkout:
+
+```sh
+python -c "from setuptools.build_meta import build_wheel; build_wheel('work/dist')"
+python -m pip install --no-deps --target /tmp/website-package work/dist/*.whl
+cd /tmp
+PYTHONPATH=/tmp/website-package python -c "from flaskapp.flask_app import app; c=app.test_client(); assert all(c.get(p).status_code==200 for p in ['/', '/about', '/static/main.css', '/static/scripts.js', '/readyz'])"
+```
+
+Use a fresh task-owned target path if `/tmp/website-package` already belongs to
+another task. [Container checks](deployment.md) additionally prove first moves
+with the network disabled and the actual non-root production command.
+
+## Updating dependencies
+
+`pyproject.toml` is authoritative. The current locks were resolved with **uv
+0.11.29**, Python 3.14.6, and reduced to the exact selected Linux x86_64 binary
+wheel hashes. A full-hash regeneration is also valid; inspect all changed pins.
+After an explicitly approved installation/download allowance, use:
+
+```sh
+uv pip compile pyproject.toml --python-version 3.14.6 --python-platform x86_64-manylinux_2_28 --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match --only-binary :all: --generate-hashes -o requirements.lock
+uv pip compile pyproject.toml --extra test --extra lint --python-version 3.14.6 --python-platform x86_64-manylinux_2_28 --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match --only-binary :all: --generate-hashes -o requirements-dev.lock
+```
+
+This compares the public PyPI and official PyTorch indexes because Torch's exact
+`+cpu` build is not on PyPI. Audit selected origins and hashes; do not add private
+indexes or credentials. Retain `--only-binary=:all:` and the official CPU index
+in the lock header for pip consumers if the resolver omits them. The small
+`requirements*.txt` files only forward to these locks. A regenerated development
+lock may be self-contained instead of including the runtime lock.
+
+Download with `pip download --require-hashes --only-binary=:all:` before building
+and review sizes/backend. Reject CUDA packages or source builds. Verify the
+official Chipiron wheel against PyPI/release metadata, update the engine version
+and wheel hash in `identity.py`, review API/model compatibility and model license,
+then run the checks above plus the offline image check. `check_dependencies.py`
+rejects manifest/installed/hash drift. A main checkout is never a production pin.
+
+Dependabot proposes weekly stable Chipiron updates to the manifest and monthly
+action updates. The generated CPU locks and recorded identities still require
+review; a manifest-only update fails the drift check. No auto-merge or automatic
+deployment is configured. Python pre-releases are not requested.
+
+PR and main CI use the same focused consumer checks, without deployment secrets
+or `id-token` permission. A successful main build preserves its tested image and
+receipt for seven days. An expired artifact requires another complete build/test;
+never rebuild during promotion and assume equivalence.
