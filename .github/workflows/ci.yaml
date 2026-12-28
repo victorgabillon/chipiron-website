@@ -33,7 +33,7 @@ jobs:
           ruff check --no-fix .
           ruff format --check .
           git diff --check
-          timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py
+          timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py
       - name: Installed wheel, assets, model and real engine without source imports
         run: |
           python -c "from setuptools.build_meta import build_wheel; build_wheel('work/dist')"
@@ -52,6 +52,17 @@ jobs:
         run: |
           docker image save "chipiron-website:$GITHUB_SHA" | gzip > work/image.tar.gz
           sha256sum work/image.tar.gz > work/image.tar.gz.sha256
+          python scripts/check_image_archive.py work/image.tar.gz work/image.tar.gz.sha256 work/container-receipt.json > work/image-archive-receipt.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: website-image-${{ github.sha }}
+          path: |
+            work/image.tar.gz
+            work/image.tar.gz.sha256
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
@@ -62,7 +73,6 @@ jobs:
             work/container-receipt.json
             work/package-receipt.json
             work/package-wheel.sha256
-            work/image.tar.gz
-            work/image.tar.gz.sha256
+            work/image-archive-receipt.json
           retention-days: 7
           if-no-files-found: warn

@@ -7,7 +7,7 @@ python -m scripts.check_dependencies
 ruff check --no-fix .
 ruff format --check .
 git diff --check
-timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py
+timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py
 timeout 65 node tests/browser-smoke.mjs
 ```
 
@@ -27,7 +27,9 @@ The browser check uses existing Chrome and Node 22's native WebSocket (Node 18
 can use an already installed `ws`). Override `CHROME_BIN` and `PYTHON` if needed.
 It starts its own loopback server and labels delayed legal replies and special
 positions as fixtures. It checks click, drag handlers, keyboard, promotion,
-full multi-jumps, terminal display, retry, undo/reset races and 320/1100-pixel
+full multi-jumps, last-move paths, terminal display, retry, undo/reset races,
+preserving an already selected game, board-adjacent mobile feedback, expandable
+timing explanations and 320/1100-pixel
 layouts. Screenshots and receipts go in ignored `work/`. These are UI evidence,
 not engine timing evidence. The test-only fixture routes are never packaged.
 
@@ -86,3 +88,12 @@ PR and main CI use the same focused consumer checks, without deployment secrets
 or `id-token` permission. A successful main build preserves its tested image and
 receipt for seven days. An expired artifact requires another complete build/test;
 never rebuild during promotion and assume equivalence.
+
+Main CI also checks the compressed archive hash, image-config identity, source
+revision and every uncompressed layer digest against the tested container
+receipt. The small archive-verification receipt is retained separately from the
+large image archive so an operator can review it without downloading the image.
+The publisher must repeat archive verification before loading/pushing those bytes.
+
+See [response-time analysis](response-time.md) for the distinction between
+selection and full engine response, and the deferred persistent-worker option.
