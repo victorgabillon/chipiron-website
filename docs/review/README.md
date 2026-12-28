@@ -6,14 +6,17 @@ wide. These are full-page captures, so the phone views show the content below
 the first screen as well.
 
 The design uses a shared cream-and-green board, clear game switching and a move
-history beside the board on desktop. On phones, the board and controls come
-first, followed by search measurements, history and rules. Review the piece
+history beside the board on desktop. On phones, turn/thinking/error feedback sits
+immediately above the board; controls, measured times, history and rules follow.
+Selecting the active game preserves play, and amber squares show the full last
+move, including each checkers landing. Technical timing details expand on demand. Review the piece
 contrast, text size, control placement and the amount of scrolling on a phone.
 
 ## Chess
 
 The player chose **e4** and the engine answered **e5**. The inspector displays
-the measured search time and the configured branch limit separately.
+measured selection and full engine response times. The configured branch limit
+and measurement limitations are in the expandable timing explanation.
 
 | Desktop | Phone |
 | --- | --- |
@@ -30,14 +33,13 @@ and history layout are used, with discs and the piece-count evaluator identified
 
 ## What these images represent
 
-Captured on 28 December 2026 from the actual non-root production image at
-website commit `193bbcebcde10f853aae0da3f363111815553c66`, using released
-**Chipiron 0.3.0**. The visual-review and installed-wheel-check additions do not
-change the application, model, runtime lock or container recipe. No browser
+Captured on 28 December 2026 from local Gunicorn at website commit
+`4fa9dbf3561c57fad8c944c30301c609eb04eaa1`, using the approved environment and released **Chipiron 0.3.0**.
+The later review/archive-check additions do not change these application bytes. No browser
 fixture or fabricated search measurement was used. The captured timings are
 local samples, not Cloud Run performance estimates.
 
-The [capture receipt](receipt.json) records the source/model/image identities,
+The [capture receipt](receipt.json) records the source/model identities,
 viewport sizes and displayed move histories. The separate browser regression
 checks cover controls, races, promotions, captures and 320-pixel layout behavior.
 Phone screenshots use Chrome viewport emulation, not a physical-device test.

@@ -1,8 +1,8 @@
 {
   "status": "passed",
-  "captured_at": "2026-12-28T12:15:59.155Z",
-  "mode": "actual non-root production image; genuine engine replies; no browser fixtures",
-  "image_id": "sha256:b6564cd0ea1e60264a60b883c9aa56f21a753040dad93c1367c1d6a32c9e65bf",
+  "captured_at": "2026-12-28T13:11:38.217Z",
+  "mode": "local Gunicorn with official released engine; genuine replies; no browser fixtures",
+  "website_commit": "4fa9dbf3561c57fad8c944c30301c609eb04eaa1",
   "identity": {
     "backend": "Linux CPU; Python chess boards",
     "engine_release": "https://github.com/victorgabillon/chipiron/releases/tag/v0.3.0",
@@ -11,7 +11,7 @@
     "model_id": "VictorGabillon/chipiron/prelu_no_bug@aca176fab32ff2d2e560b68b9bba07687ba08618",
     "revision": "local",
     "tablebases": "disabled; no Syzygy files packaged",
-    "website_commit": "193bbcebcde10f853aae0da3f363111815553c66"
+    "website_commit": "4fa9dbf3561c57fad8c944c30301c609eb04eaa1"
   },
   "screenshots": [
     {
@@ -46,9 +46,10 @@
         "a7a5"
       ],
       "history": "1e4e5",
-      "elapsed": "0.148 s",
+      "elapsed": "0.119 s",
       "status": "Your move.",
-      "search": "Total response: 1.82 s, including setup. The branch limit is a stopping threshold, not completed work."
+      "response_time": "2.47 s",
+      "search": "Search time measures move selection. Engine response also includes starting the worker, loading the engine and returning its result. It excludes browser network time."
     },
     {
       "file": "chess-phone.png",
@@ -57,7 +58,7 @@
         "width": 390,
         "height": 844
       },
-      "full_page_height": 1531,
+      "full_page_height": 1466,
       "first_move": "e2e4",
       "legal_engine_options": [
         "g8h6",
@@ -82,9 +83,10 @@
         "a7a5"
       ],
       "history": "1e4e5",
-      "elapsed": "0.148 s",
+      "elapsed": "0.119 s",
       "status": "Your move.",
-      "search": "Total response: 1.82 s, including setup. The branch limit is a stopping threshold, not completed work."
+      "response_time": "2.47 s",
+      "search": "Search time measures move selection. Engine response also includes starting the worker, loading the engine and returning its result. It excludes browser network time."
     },
     {
       "file": "checkers-desktop.png",
@@ -105,9 +107,10 @@
         "23-19"
       ],
       "history": "1c3–d4h6–g5",
-      "elapsed": "0.184 s",
+      "elapsed": "0.146 s",
       "status": "Your move.",
-      "search": "Total response: 1.82 s, including setup. The branch limit is a stopping threshold, not completed work."
+      "response_time": "2.51 s",
+      "search": "Search time measures move selection. Engine response also includes starting the worker, loading the engine and returning its result. It excludes browser network time."
     },
     {
       "file": "checkers-phone.png",
@@ -116,7 +119,7 @@
         "width": 390,
         "height": 844
       },
-      "full_page_height": 1531,
+      "full_page_height": 1466,
       "first_move": "10-14",
       "legal_engine_options": [
         "20-16",
@@ -128,9 +131,10 @@
         "23-19"
       ],
       "history": "1c3–d4h6–g5",
-      "elapsed": "0.184 s",
+      "elapsed": "0.146 s",
       "status": "Your move.",
-      "search": "Total response: 1.82 s, including setup. The branch limit is a stopping threshold, not completed work."
+      "response_time": "2.51 s",
+      "search": "Search time measures move selection. Engine response also includes starting the worker, loading the engine and returning its result. It excludes browser network time."
     }
   ]
 }
