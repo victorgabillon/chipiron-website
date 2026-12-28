@@ -702,16 +702,13 @@ def test_preview_route_startup_wait_is_bounded_and_never_retries_identity(monkey
     )
 
     def opening(url, **_kwargs):
+        assert url == PREVIEW_URL + "/version", "Public probes must avoid reserved z paths"
         calls.append(url)
         if mode in ("persistent", "forbidden") or (mode == "transient" and len(calls) <= 2):
             raise release.urllib.error.HTTPError(
                 url, 403 if mode == "forbidden" else 404, "edge", {}, None
             )
-        payload = (
-            {"status": "ok"}
-            if url.endswith("/healthz")
-            else {**expected, "revision": FOREIGN if mode == "wrong_identity" else CANDIDATE}
-        )
+        payload = {**expected, "revision": FOREIGN if mode == "wrong_identity" else CANDIDATE}
         return io.BytesIO(json.dumps(payload).encode())
 
     monkeypatch.setattr(release.urllib.request, "urlopen", opening)

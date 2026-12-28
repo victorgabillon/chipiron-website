@@ -16,6 +16,8 @@ def http_fixture(monkeypatch, *, illegal=False):
     def request(req, timeout):
         path = req.full_url.removeprefix("https://fixture.run.app")
         body = json.loads(req.data) if req.data else {}
+        if path in ("/healthz", "/readyz"):
+            raise urllib.error.HTTPError(req.full_url, 404, "reserved edge path", {}, io.BytesIO())
         if path == "/version":
             value = {"website_commit": "fixture", "engine_version": "0.4.0"}
         elif path == "/api/position":

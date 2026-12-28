@@ -111,9 +111,13 @@ request, real legal chess/checkers replies, repeated requests and concurrent
 size, startup/HTTP/search timings and cgroup peak memory (including page cache).
 The local image ID is not a registry manifest digest.
 
-`/healthz` is cheap process liveness. `/readyz` checks the pinned engine/model
-identity but is not a search synthetic. Neither claims a model can perform a
-move: the legal-reply check supplies that evidence.
+Use `/version` for public liveness and exact source/package/model/revision identity.
+Cloud Run reserves some paths ending in `z`: `/healthz` returns an edge 404 on this
+service even when the application is healthy. Avoid both `/healthz` and `/readyz`
+in public probes. They remain local container endpoints: `/readyz` rechecks package
+and model hashes, which startup also verifies before `/version` can respond.
+The legal-reply check supplies operational engine evidence.
+[Cloud Run reserved paths](https://docs.cloud.google.com/run/docs/known-issues#reserved-url-paths).
 
 ## One publisher; no automatic production promotion
 
@@ -227,7 +231,7 @@ reliable kill/reap. [Measured timing and the deferred persistent-worker option](
 explain the roughly two-second response versus roughly 250 ms search. Do not add
 a database, Kubernetes or a second environment.
 
-Propose an external `/healthz` uptime check every five minutes from three regions
+Propose an external `/version` uptime check every five minutes from three regions
 (about 25,920 executions/30 days), with an alert after two consecutive failures.
 Use native Cloud Run 5xx and latency metrics: alert on >5% 5xx with at least 20
 requests over ten minutes, or p95 move latency >10 seconds over ten minutes.
