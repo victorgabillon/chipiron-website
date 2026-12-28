@@ -12,6 +12,8 @@
 !flaskapp/templates/
 !flaskapp/templates/*.html
 !flaskapp/static/
+!flaskapp/static/Chipiron.svg
+!flaskapp/static/Chipiron-horizontal.svg
 !flaskapp/static/main.css
 !flaskapp/static/scripts.js
 !flaskapp/models/

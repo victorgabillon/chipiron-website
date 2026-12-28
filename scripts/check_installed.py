@@ -19,7 +19,16 @@ def main():
         origins[package.__name__] = str(origin)
     assert not Path.cwd().joinpath("flaskapp").exists()
     client = app.test_client()
-    for path in ("/", "/about", "/healthz", "/readyz", "/static/main.css", "/static/scripts.js"):
+    for path in (
+        "/",
+        "/about",
+        "/healthz",
+        "/readyz",
+        "/static/main.css",
+        "/static/scripts.js",
+        "/static/Chipiron.svg",
+        "/static/Chipiron-horizontal.svg",
+    ):
         response = client.get(path)
         assert response.status_code == 200 and response.data, path
     samples = []

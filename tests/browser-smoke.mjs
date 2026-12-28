@@ -149,6 +149,7 @@ try {
     url: `http://127.0.0.1:${port}/`
   });
   await wait("document.querySelectorAll('[data-square]').length===64 && document.getElementById('board').getAttribute('aria-busy')==='false'", "initial board and local assets");
+  await wait("document.querySelector('.brand img')?.naturalWidth > 0", "local Chipiron logo loads");
   await evaluate(`window.gameplayRequests=[]; window.initialFetch=window.fetch; window.fetch=(url,options)=>{if(url==='/api/move')window.gameplayRequests.push(JSON.parse(options.body));return window.initialFetch(url,options);}`);
   await click('[data-square="e2"]');
   await wait("document.querySelector('[data-square=\"e4\"]').classList.contains('destination')", "legal destinations");
