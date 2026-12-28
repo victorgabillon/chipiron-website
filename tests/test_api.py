@@ -4,6 +4,7 @@ import pytest
 
 from flaskapp.flask_app import create_app
 from flaskapp.games import build_position
+from flaskapp.identity import ENGINE_VERSION
 from flaskapp.search import SearchBusy, SearchFailed
 
 
@@ -25,7 +26,7 @@ def test_assets_and_identity(app):
     ]:
         assert client.get(path).status_code == 200
     identity = client.get("/version").json
-    assert identity["engine_version"] == "0.3.0"
+    assert identity["engine_version"] == ENGINE_VERSION
     assert identity["model_id"].endswith("@aca176fab32ff2d2e560b68b9bba07687ba08618")
     assert client.get("/test/echo").status_code == 404
     assert client.get("/move/any/").status_code == 404

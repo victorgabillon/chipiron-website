@@ -1,0 +1,85 @@
+"""Probe expectations use recorded release identity and allow bounded cloud concurrency."""
+
+import io
+import json
+import urllib.error
+
+import pytest
+
+from scripts import check_service, monitor_release
+
+
+def http_fixture(monkeypatch, *, illegal=False):
+    class Response(io.BytesIO):
+        status = 200
+
+    def request(req, timeout):
+        path = req.full_url.removeprefix("https://fixture.run.app")
+        body = json.loads(req.data) if req.data else {}
+        if path == "/version":
+            value = {"website_commit": "fixture", "engine_version": "0.4.0"}
+        elif path == "/api/position":
+            value = {"legal_moves": [{"name": "e7e5" if body["moves"] else "e2e4"}]}
+        elif path == "/api/move" and body["moves"] == ["e2e5"]:
+            raise urllib.error.HTTPError(req.full_url, 400, "invalid", {}, io.BytesIO(b"{}"))
+        elif path == "/api/move":
+            value = {
+                "moves": ["e2e4", "illegal" if illegal else "e7e5"],
+                "turn": "white",
+                "search": {"tree_branch_limit": 500},
+            }
+        else:
+            return Response(b"asset")
+        return Response(json.dumps(value).encode())
+
+    monkeypatch.setattr(check_service.urllib.request, "urlopen", request)
+
+
+def test_cloud_probe_accepts_two_legal_replies_and_recorded_engine_version(monkeypatch):
+    http_fixture(monkeypatch)
+    result = check_service.check(
+        "https://fixture.run.app", "fixture", cloud_concurrent=True, engine_version="0.4.0"
+    )
+    assert result["concurrent_statuses"] == [200, 200]
+    assert [sample["game"] for sample in result["samples"]] == ["chess", "checkers", "chess"]
+
+
+def test_local_instance_still_requires_busy_refusal(monkeypatch):
+    http_fixture(monkeypatch)
+    with pytest.raises(AssertionError):
+        check_service.check("https://fixture.run.app", "fixture", concurrent=True)
+
+
+@pytest.mark.parametrize("illegal", [False, True])
+def test_probe_refuses_wrong_version_or_illegal_move(monkeypatch, illegal):
+    http_fixture(monkeypatch, illegal=illegal)
+    with pytest.raises(AssertionError):
+        check_service.check(
+            "https://fixture.run.app", "fixture", engine_version="0.4.0" if illegal else "0.3.0"
+        )
+
+
+def test_monitor_uses_restored_identity_not_candidate(monkeypatch, tmp_path):
+    old = {"website_commit": "old"}
+    receipt = {
+        "run_id": 4,
+        "workflow_commit": "workflow",
+        "status": "passed",
+        "operation": "rollback",
+        "baseline": {"identity": old, "revision": "chipiron-old"},
+        "identity": {"website_commit": "new"},
+    }
+    monkeypatch.setattr(monitor_release, "release_records", lambda _: iter([({"id": 9}, receipt)]))
+    monkeypatch.setattr(monitor_release, "api", lambda _: [{"state": "success"}])
+    monkeypatch.setattr(
+        monitor_release, "trusted_run", lambda *_: {"id": 4, "head_sha": "workflow"}
+    )
+    calls = []
+    monkeypatch.setattr(
+        monitor_release, "probe", lambda *args: calls.append(args) or {"status": "passed"}
+    )
+    assert monitor_release.monitor(tmp_path)["release_run"] == 4
+    assert calls == [(monitor_release.PUBLIC_URL, old, "chipiron-old")]
+    del receipt["baseline"]["identity"]
+    with pytest.raises(ValueError, match="Legacy rollback"):
+        monitor_release.monitor(tmp_path)

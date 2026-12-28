@@ -7,7 +7,7 @@ python -m scripts.check_dependencies
 ruff check --no-fix .
 ruff format --check .
 git diff --check
-timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py
+timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py
 timeout 65 node tests/browser-smoke.mjs
 ```
 
@@ -83,6 +83,30 @@ Dependabot proposes weekly stable Chipiron updates to the manifest and monthly
 action updates. The generated CPU locks and recorded identities still require
 review; a manifest-only update fails the drift check. No auto-merge or automatic
 deployment is configured. Python pre-releases are not requested.
+
+Complete the bot's existing proposal branch with the local helper; it does not
+open a competing PR or install packages:
+
+```sh
+python -m scripts.update_engine_release 0.X.Y        # inspect official PyPI wheel metadata
+python -m scripts.update_engine_release 0.X.Y --apply # approved resolver/download allowance required
+```
+
+Use the real published stable version in place of `0.X.Y`. The helper requires
+uv 0.11.29, an unyanked official universal wheel, and an exact version/hash. It
+updates the manifest, recorded identity and both binary CPU locks. It refuses
+changed packaging contracts rather than guessing. A resolver failure can leave
+partial proposal edits; keep them for diagnosis and do not merge until the whole
+consumer contract passes. Review release notes and model/API compatibility; the
+helper deliberately does not choose a different evaluator/model. The drift check
+accepts both selected-wheel locks and uv's multiline full-hash form.
+
+The focused release tests fake all cloud/GitHub/Docker boundaries. They cover
+untrusted-run/archive refusal, resolved traffic, foreign-change refusal, preview,
+promotion recovery, rollback identity, probe legality/concurrency, and update
+proposal pins. They qualify the local control logic, not IAM, token exchange,
+registry publication, Cloud Run health/metrics or a real rollback. Those need the
+separately authorized preview/rehearsal in [the activation guide](deployment-setup.md).
 
 PR and main CI use the same focused consumer checks, without deployment secrets
 or `id-token` permission. A successful main build preserves its tested image and
