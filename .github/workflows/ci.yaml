@@ -33,7 +33,7 @@ jobs:
           ruff check --no-fix .
           ruff format --check .
           git diff --check
-          timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py
+          timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py
       - name: Installed wheel, assets, model and real engine without source imports
         run: |
           python -c "from setuptools.build_meta import build_wheel; build_wheel('work/dist')"

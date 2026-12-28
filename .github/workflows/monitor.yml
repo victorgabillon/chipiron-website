@@ -1,0 +1,35 @@
+name: Website hourly legal-reply check
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+concurrency:
+  group: website-production-monitor
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main' && vars.WEBSITE_MONITORING_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14.6'
+      - name: Check the recorded production identity and both legal engines
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: timeout --kill-after=5 90 python -m scripts.monitor_release
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: website-monitor-${{ github.run_id }}
+          path: work/monitor/monitor.json
+          retention-days: 7
+          if-no-files-found: warn

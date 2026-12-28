@@ -1,0 +1,26 @@
+{
+  "websiteReleaseService": {
+    "title": "Website release on existing service",
+    "description": "Read and update the named website service; no creation, deletion or IAM changes.",
+    "stage": "GA",
+    "includedPermissions": ["run.services.get", "run.services.update", "run.revisions.get", "run.revisions.list", "run.operations.get"]
+  },
+  "websitePreviewService": {
+    "title": "Website preview expiry on existing service",
+    "description": "Read service and remove the owned preview tag through a guarded traffic-only update.",
+    "stage": "GA",
+    "includedPermissions": ["run.services.get", "run.services.update"]
+  },
+  "websitePreviewObservation": {
+    "title": "Website preview metrics and logs",
+    "description": "Read managed metrics and emit bounded supervisor observations; no configuration changes.",
+    "stage": "GA",
+    "includedPermissions": ["monitoring.timeSeries.list", "logging.logEntries.create"]
+  },
+  "websitePreviewStart": {
+    "title": "Start the reviewed website supervisor",
+    "description": "Inspect workflows and create/read executions; Google requires project scope. No editing or cancellation.",
+    "stage": "GA",
+    "includedPermissions": ["workflows.workflows.get", "workflows.executions.create", "workflows.executions.get"]
+  }
+}

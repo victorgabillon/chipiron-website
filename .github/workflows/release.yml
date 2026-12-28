@@ -1,0 +1,80 @@
+name: Website release
+run-name: Website ${{ inputs.operation }} · ${{ inputs.run_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Preview, promote, or roll back
+        required: true
+        type: choice
+        options: [preview, promote, rollback]
+      run_id:
+        description: 'Preview: green main CI run ID. Promote/rollback: successful preview run ID.'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: chipiron-europe-west1-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && vars.WEBSITE_DEPLOYMENT_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.operation == 'preview' && 'cloud-preview' || 'cloud-production' }}
+    permissions:
+      contents: read
+      actions: read
+      deployments: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WEBSITE_DEPLOYMENT_ENABLED: ${{ vars.WEBSITE_DEPLOYMENT_ENABLED }}
+      RELEASE_OPERATION: ${{ inputs.operation }}
+      SOURCE_RUN_ID: ${{ inputs.run_id }}
+      DOCKER_CONFIG: ${{ runner.temp }}/website-docker-auth
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14.6'
+      - name: Verify the selected main evidence before authentication
+        run: python -m scripts.release prepare "$RELEASE_OPERATION" "$SOURCE_RUN_ID"
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+        with:
+          version: '596.0.2'
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        id: cloud-auth
+        with:
+          workload_identity_provider: ${{ vars.WEBSITE_WIF_PROVIDER }}
+          service_account: website-deployer@chipironchess.iam.gserviceaccount.com
+          project_id: chipironchess
+          token_format: access_token
+          access_token_lifetime: 1800s
+          create_credentials_file: false
+          export_environment_variables: false
+          request_reason: website-release-${{ github.run_id }}
+      - name: Authenticate the regional registry with short-lived credentials
+        if: inputs.operation == 'preview'
+        env:
+          CLOUD_ACCESS_TOKEN: ${{ steps.cloud-auth.outputs.access_token }}
+        run: printf '%s' "$CLOUD_ACCESS_TOKEN" | docker login europe-west1-docker.pkg.dev --username oauth2accesstoken --password-stdin
+      - name: Execute the explicit release operation
+        env:
+          CLOUDSDK_AUTH_ACCESS_TOKEN: ${{ steps.cloud-auth.outputs.access_token }}
+        run: timeout --kill-after=300 900 python -m scripts.release execute --apply --runtime-account=website-runtime@chipironchess.iam.gserviceaccount.com
+      - name: Preserve the release or recovery receipt
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: work/release/release.json
+          retention-days: 90
+          if-no-files-found: warn
+      - name: Remove this job's ephemeral Docker authentication
+        if: always()
+        run: rm -rf -- "$DOCKER_CONFIG"

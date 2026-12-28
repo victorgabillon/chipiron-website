@@ -8,7 +8,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 
-def check(base, expected_commit, *, concurrent=False):
+def check(base, expected_commit, *, concurrent=False, cloud_concurrent=False, engine_version=None):
     def request(path, data=None):
         req = urllib.request.Request(
             base.rstrip("/") + path,
@@ -24,12 +24,17 @@ def check(base, expected_commit, *, concurrent=False):
         except urllib.error.HTTPError as error:
             return error.code, json.loads(error.read())
 
+    first_http_ms = None
     for path in ("/", "/about", "/healthz", "/readyz", "/static/main.css", "/static/scripts.js"):
+        started = time.monotonic()
         status, content = request(path)
+        if first_http_ms is None:
+            first_http_ms = round((time.monotonic() - started) * 1000, 2)
         assert status == 200 and content, (path, status)
     _, identity = request("/version")
     assert identity["website_commit"] == expected_commit, identity
-    assert identity["engine_version"] == "0.3.0", identity
+    if engine_version is not None:
+        assert identity["engine_version"] == engine_version, identity
     assert request("/api/move", {"game": "chess", "moves": ["e2e5"]})[0] == 400
     samples = []
     for game in ("chess", "checkers", "chess"):
@@ -44,17 +49,30 @@ def check(base, expected_commit, *, concurrent=False):
         assert result["turn"] == "white" and result["search"]["tree_branch_limit"] == 500
         samples.append({"game": game, "http_ms": elapsed, **result["search"]})
     statuses = []
-    if concurrent:
+    if concurrent or cloud_concurrent:
         # A single local instance must refuse simultaneous searches, then recover.
+        _, position = request("/api/position", {"game": "chess", "moves": ["e2e4"]})
+        legal = {move["name"] for move in position["legal_moves"]}
         with ThreadPoolExecutor(max_workers=2) as pool:
             futures = [
                 pool.submit(request, "/api/move", {"game": "chess", "moves": ["e2e4"]})
                 for _ in range(2)
             ]
-            statuses = sorted(future.result()[0] for future in futures)
-        assert statuses == [200, 429], statuses
+            replies = [future.result() for future in futures]
+            statuses = sorted(status for status, _ in replies)
+        assert statuses in ([[200, 429], [200, 200]] if cloud_concurrent else [[200, 429]]), (
+            statuses
+        )
+        for status, result in replies:
+            if status == 200:
+                assert result["moves"][-1] in legal and result["turn"] == "white", result
         assert request("/healthz")[0] == 200
-    return {"identity": identity, "samples": samples, "concurrent_statuses": statuses}
+    return {
+        "identity": identity,
+        "first_http_ms": first_http_ms,
+        "samples": samples,
+        "concurrent_statuses": statuses,
+    }
 
 
 if __name__ == "__main__":
@@ -62,5 +80,22 @@ if __name__ == "__main__":
     parser.add_argument("url")
     parser.add_argument("commit")
     parser.add_argument("--concurrent", action="store_true")
+    parser.add_argument(
+        "--cloud-concurrent", action="store_true", help="Two instances may both reply"
+    )
+    parser.add_argument(
+        "--engine-version", help="Expected released version from the tested receipt"
+    )
     args = parser.parse_args()
-    print(json.dumps(check(args.url, args.commit, concurrent=args.concurrent), indent=2))
+    print(
+        json.dumps(
+            check(
+                args.url,
+                args.commit,
+                concurrent=args.concurrent,
+                cloud_concurrent=args.cloud_concurrent,
+                engine_version=args.engine_version,
+            ),
+            indent=2,
+        )
+    )

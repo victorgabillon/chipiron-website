@@ -9,12 +9,16 @@ triggers and current rollback revision immediately before an authorized change.
 ## Owner review and later activation
 
 Review [the four desktop/phone views](review/README.md) before approving a rollout.
-The current integration phase permits the PR and hosted consumer checks only.
-The following sequence still needs explicit authorization at its stated boundary:
+The release implementation is [one manual workflow](../.github/workflows/release.yml),
+with [bounded release code](../scripts/release.py) and
+[trusted evidence selection](../scripts/release_evidence.py). Integration of these
+files does not activate cloud access. Complete the [one-time setup](deployment-setup.md)
+and obtain rollout authorization first. The following sequence keeps explicit
+authorization at its stated boundary:
 
 | Step | Evidence and decision |
 | --- | --- |
-| 1. Publish the exact tested image | After an authorized merge, require a successful **push-to-main** consumer run for that resulting commit. Verify its retained archive, receipt and image ID; publish those bytes without rebuilding. Record the registry digest. |
+| 1. Publish the exact tested image | Select the explicitly approved successful **push-to-main** consumer run, whose commit remains an ancestor of main. Verify its retained archive, receipt and image ID; publish those bytes without rebuilding. Record the registry digest. Later deployment-only commits do not replace this candidate. |
 | 2. Authenticate narrowly | Approve the dedicated deployer/runtime identities and restricted GitHub OIDC trust described below. Keep all credentialed steps behind a reviewed, manually dispatched workflow on protected main. |
 | 3. Create a preview | Approve the bounded public preview explicitly. Deploy by digest with `--no-traffic --tag=w-preview`; verify ordinary traffic still targets the captured serving revision. |
 | 4. Verify on Cloud Run | Check digest, source, release/model and revision identity; real legal chess and checkers replies; cold/warm latency, memory and bounded concurrent requests. Retain the probe result. |
@@ -22,11 +26,64 @@ The following sequence still needs explicit authorization at its stated boundary
 | 6. Observe and recover | Retain the previous revision/image, authorize the rollback rehearsal and observation window, and activate the lightweight checks below with agreed recipients. Restore the named prior revision on a failed rollout. |
 | 7. Propose engine updates | Let Dependabot propose released Chipiron updates; review locks, identities, model/API compatibility and consumer evidence. No automatic merge or promotion. |
 
+## The operator experience
+
+Open **Actions → Website release → Run workflow**, on **main**. Only two fields:
+
+| Operation | Run ID to enter | Result |
+| --- | --- | --- |
+| `preview` | Successful main **Website consumer checks** run | Publishes that run's tested image, creates a public tagged revision with zero ordinary traffic, checks real chess/checkers and prints the review URL. |
+| `promote` | Successful **preview** run | Rechecks the same digest/revision, requires unchanged production, moves ordinary traffic to that named revision and verifies it. |
+| `rollback` | The same **preview** run | Restores its captured prior revision and digest, removes only its own preview tag and checks the restored service. Also accepts a failed preview run with a retained partial receipt. |
+
+Preview uses the `cloud-preview` approval environment. Promotion and rollback use
+`cloud-production`. The owner approves the particular operation after reviewing
+its run ID. There is no push-triggered deployment or automatic promotion. For CLI
+operators, the same interface is:
+
+```sh
+gh workflow run release.yml --ref main -f operation=preview -f run_id=MAIN_CI_RUN_ID
+gh workflow run release.yml --ref main -f operation=promote -f run_id=PREVIEW_RUN_ID
+gh workflow run release.yml --ref main -f operation=rollback -f run_id=PREVIEW_RUN_ID
+```
+
+Use a new dispatch for each operation. Keep the preview run ID from the workflow
+summary for rollback; no image names, digests or revision names need to be typed.
+Only one preview may be staged at a time. Roll it back to retire it before staging
+another. Promotion removes its preview tag. A later preview must be retired before
+rolling back an earlier promotion, because the pipeline refuses foreign tag drift.
+
+Every preview starts the reviewed [Cloud Workflows supervisor](../deploy/preview-supervisor.yaml)
+before creating its public tag. It observes the revision independently of GitHub
+and the operator's session, expires the tag after 24 hours, and can retire it early
+on health/identity failure or a conservative €3 usage estimate within a €5 allowance.
+The release receipt records its execution and expiry. See the
+[observation contract](deployment-setup.md#durable-preview-observation) for permissions,
+cost assumptions, drift protection and recovery. Promotion remains a separate approval.
+
+Successful operations record image/source/model/lock identities, baseline, probes
+and traffic in GitHub deployment metadata. Compact Actions receipts last 90 days;
+the durable deployment record supports normal promotion/rollback after that window.
+Failed attempts keep their partial receipt. Image archives last seven days: an
+expired image requires a new complete main consumer run, never a publisher rebuild.
+No step deletes old images or revisions.
+
+Failed preview/promotion attempts try to restore the captured baseline, while
+refusing unrelated traffic/tag changes. A timed-out gcloud client does not cancel
+its server operation: recovery waits for observed service generation/settlement,
+and records uncertainty if that cannot be established. The executor has a 15-minute
+limit plus five minutes for recovery. A forced runner loss can still interrupt
+cleanup; the separately armed supervisor still expires an unpromoted preview. Use
+the original preview run ID for Rollback after inspecting the retained
+receipt and server operation. Do not retry publication blindly or select `LATEST`.
+
 PR CI checks GitHub's synthetic merge commit, so its `/version` and container
 receipt identify that merge SHA, while the run metadata identifies the PR head.
 Record both. It qualifies integration with the current base, not an already
 published production image. A later authorized merge has its own identity and
-must pass main CI before its exact image can be published. PR runs do not save
+must pass main CI before its exact image can be published. An explicitly selected
+older successful main candidate remains eligible while its commit is on main and
+its artifacts remain valid. PR runs do not save
 an image archive and cannot be inputs to the proposed credentialed publisher.
 [GitHub pull-request event semantics](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request).
 
@@ -60,25 +117,28 @@ move: the legal-reply check supplies that evidence.
 
 ## One publisher; no automatic production promotion
 
-The proposed owner is GitHub Actions. Before activating it, verify no independent
+The deployment owner is GitHub Actions. Before activating it, verify no independent
 Cloud Build or other publisher targets this service. The included CI only
 builds/tests and saves an image on trusted `main`; it has no cloud credentials.
 Do not use `pull_request_target`, PR artifacts or an arbitrary caller-supplied
 image in a credentialed deployment job.
 
-Prepare a manually dispatched publisher on protected `main`, with required
+Use the manually dispatched publisher on protected `main`, with required
 review in a `cloud-preview` GitHub environment. Use Google Workload Identity
 Federation and short-lived credentials, with attribute conditions for repository
 ID `1012656153`, owner ID `7643316`, `refs/heads/main`, the exact approved workflow
 reference and environment subject. Reverify those IDs during setup. Grant the
 federated principal `workloadIdentityUser` only on the dedicated deployer account.
 Grant that account Artifact Registry writer only on the existing regional
-`cloud-run-source-deploy` repository, Cloud Run developer on the named service,
-and service-account-user only on the new runtime identity. The runtime account
+`cloud-run-source-deploy` repository, the custom read/update release role on the named service,
+and service-account-user only on the new runtime identity. The workflow exchanges
+GitHub OIDC for a 30-minute service-account access token after artifact verification;
+there are no JSON service-account keys. The token is passed to gcloud through its
+supported environment variable and to Docker over stdin. The runtime account
 needs no project data/API roles. Do not reuse the deployer at runtime. Pin every
 added action to a reviewed commit. [OIDC guidance](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-google-cloud-platform).
 
-The publisher must select a **successful push-to-main run** of this repository's
+The publisher selects a **successful push-to-main run** of this repository's
 consumer workflow, match its head SHA to the approved commit, download its image
 archive and receipt, verify the archive SHA256 and loaded image ID, then publish
 that image without rebuilding. Record the resulting Artifact Registry digest.
@@ -93,7 +153,8 @@ final digest.
 
 ## Authorized preview, promotion and rollback sequence
 
-These are a proposal, not commands executed by this task. Set `IMAGE_DIGEST` to
+These commands explain the implementation and supervised recovery; use the manual
+workflow for ordinary operations. None was executed by preparing it. Set `IMAGE_DIGEST` to
 the published regional `.../chipiron@sha256:...`, `WEBSITE_SHA` to its tested
 commit, `RUNTIME_SA` to the approved dedicated runtime account, and `ROLLBACK`
 to the currently serving revision captured before deployment. Never use `LATEST`
@@ -102,7 +163,7 @@ cloud IAM, rollout and traffic rollback still require an authorized rehearsal.
 
 ```sh
 # Publish/load verification precedes this step. No source rebuild here.
-REVISION_SUFFIX="w-$(printf '%.12s' "$WEBSITE_SHA")"
+REVISION_SUFFIX="w-${SOURCE_RUN_ID}-${RELEASE_RUN_ID}-${RUN_ATTEMPT}"
 gcloud run deploy chipiron --project=chipironchess --region=europe-west1 \
   --image="$IMAGE_DIGEST" --revision-suffix="$REVISION_SUFFIX" \
   --service-account="$RUNTIME_SA" --cpu=1 --memory=768Mi --concurrency=4 \
@@ -154,17 +215,20 @@ four HTTP threads and one admitted search per instance; at most two candidate
 revision instances. Local measurements must fit this limit before preview;
 confirm actual Cloud Run cold startup and memory before promotion. Fresh worker
 startup on each search trades several seconds of latency for isolated state and
-reliable kill/reap. Do not add a database, Kubernetes or a second environment.
+reliable kill/reap. [Measured timing and the deferred persistent-worker option](response-time.md)
+explain the roughly two-second response versus roughly 250 ms search. Do not add
+a database, Kubernetes or a second environment.
 
 Propose an external `/healthz` uptime check every five minutes from three regions
 (about 25,920 executions/30 days), with an alert after two consecutive failures.
 Use native Cloud Run 5xx and latency metrics: alert on >5% 5xx with at least 20
 requests over ten minutes, or p95 move latency >10 seconds over ten minutes.
 Also watch 429 rate and memory utilization; avoid calling legitimate 400s outages.
-Run the bounded legal-reply synthetic hourly from one external scheduled runner,
-with no overlap, a 90-second total timeout and no retry storm. Keep its credentials
-out of the public app. Scheduler/monitor activation and notification recipients
-require the later deployment decision; none are configured by these files.
+The [hourly legal-reply workflow](../.github/workflows/monitor.yml) runs with no
+overlap, a 90-second total timeout and no retry storm. It has no cloud credentials
+and verifies the last recorded production identity. It remains gated by
+`WEBSITE_MONITORING_ENABLED`. Activation, native alert resources and notification
+recipients require the later deployment decision; none have been activated here.
 
 Budget startup CPU and probes as well as gameplay. Illustratively, 10,000 replies
 at 3 seconds, one CPU and 0.75 GiB cost about **$0.78** in active CPU/memory before
@@ -195,7 +259,10 @@ Monthly GitHub Action updates are proposed separately.
 
 For each engine proposal, verify the official published wheel and release notes,
 regenerate the Linux CPU locks, update the recorded engine identity and review
-the required model bundle. Follow [the dependency-update procedure](testing.md#updating-dependencies).
+the required model bundle. The [release proposal helper](../scripts/update_engine_release.py)
+completes the existing bot proposal with official release metadata and both CPU
+locks; it never installs, merges or deploys. Follow
+[the dependency-update procedure](testing.md#updating-dependencies).
 The drift check rejects a manifest-only version bump; both real-game checks,
 installed-wheel execution, browser checks and the offline production image must
 pass before review. A new accepted release then follows the same main-image,
