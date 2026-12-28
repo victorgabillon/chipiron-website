@@ -233,11 +233,15 @@ rollback. [Cloud Run traffic guidance](https://docs.cloud.google.com/run/docs/ro
 Start with request-based billing, zero minimum instances, one CPU, 768 MiB,
 four HTTP threads and one admitted search per instance; at most two candidate
 revision instances. Local measurements must fit this limit before preview;
-confirm actual Cloud Run cold startup and memory before promotion. Fresh worker
-startup on each search trades several seconds of latency for isolated state and
-reliable kill/reap. [Measured timing and the deferred persistent-worker option](response-time.md)
-explain the roughly two-second response versus roughly 250 ms search. Do not add
-a database, Kubernetes or a second environment.
+confirm actual Cloud Run cold startup and memory before promotion. One owned engine
+subprocess retains imports across requests and recycles after 100 searches. Every
+search still creates fresh game, player, evaluator and seeded random state; models
+and players are not cached. Admission, wall and cumulative CPU limits, cancellation,
+crash recovery and shutdown remain bounded by the parent process. The first search
+after container startup or worker recycling pays the import cost. See
+[measured response times and worker ownership](response-time.md) for controlled
+cold/warm comparisons and their limits. Do not add a database, Kubernetes or a
+second environment.
 
 Propose an external `/version` uptime check every five minutes from three regions
 (about 25,920 executions/30 days), with an alert after two consecutive failures.
@@ -246,9 +250,15 @@ requests over ten minutes, or p95 move latency >10 seconds over ten minutes.
 Also watch 429 rate and memory utilization; avoid calling legitimate 400s outages.
 The [hourly legal-reply workflow](../.github/workflows/monitor.yml) runs with no
 overlap, a 90-second total timeout and no retry storm. It has no cloud credentials
-and verifies the last recorded production identity. It remains gated by
-`WEBSITE_MONITORING_ENABLED`. Activation, native alert resources and notification
-recipients require the later deployment decision; none have been activated here.
+and verifies the last recorded production identity. After the first successful
+production promotion receipt, set repository variable `WEBSITE_MONITORING_ENABLED`
+to `true` and dispatch the workflow once to verify its recorded-identity path.
+GitHub workflow-failure notifications use the owner's GitHub notification settings.
+The existing native preview supervisor independently checks identity/resources,
+estimated spending and expiration, with its configured email alerts; it terminates
+without modifying traffic when production takes ownership of its candidate.
+Additional external uptime checks or native production alert policies are separate
+operator choices; the release workflow does not create them.
 
 Budget startup CPU and probes as well as gameplay. Illustratively, 10,000 replies
 at 3 seconds, one CPU and 0.75 GiB cost about **$0.78** in active CPU/memory before

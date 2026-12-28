@@ -4,8 +4,39 @@ Keep ordinary gameplay fast and make the evidence inspectable after the engine
 replies. Start with the evaluations already returned by the released player;
 introduce a bounded search graph only through an agreed released interface.
 The website owns wording, layout, interaction and JSON presentation. Anemone owns
-search semantics; Chipiron owns the game/player integration. No upstream change,
-trace collection or ordinary-game instrumentation is implemented by this proposal.
+search semantics; Chipiron owns the game/player integration. No upstream change or search trace collection is implemented. W6 adds only the
+opt-in website presentation described below.
+
+## W6 local review implementation
+
+The optional candidate panel is implemented locally for review and is not included
+in the W5 production candidate. It defaults off independently for each game.
+Enabling it before a move retains only the released Recommendation's existing
+root and child values; it never starts a second search. Five candidates appear
+initially, with a button for the bounded remaining list. Selection opens a separate
+read-only board through `/api/position`, using the full pre-reply history plus the
+candidate. The actual board, game history and engine request remain unchanged.
+Undo, reset and the next move clear obsolete evidence; switching preserves each
+game's completed evidence and cancels outstanding preview requests.
+
+The local contract is `include_evidence: true` on `/api/move`, with optional
+`search.evidence` schema1, source `released_recommendation`, full source `moves`,
+game, White perspective, evaluator scale, optional root value, reported legal
+candidates and explicit truncation/serialization time. Bounds are 32 candidates
+and 16 KiB including history. Unsupported or malformed values are omitted rather
+than inventing data or failing a legal reply. The broader graph contract below
+remains a future proposal; no PV, graph, explored-count or streaming support was added.
+
+[Genuine interactive recorded-evidence prototype](review/w6-candidates.html) and
+[desktop/phone screenshots](review/README.md) support owner review offline.
+The prototype labels itself a replay, contains actual released-engine values and
+rules-generated positions, and does not run searches or contact a server.
+Local paired measurements preserved identical moves for all nine off/on pairs:
+warm off median296.74ms/p95368.76ms (8 samples), on median289.67ms/p95381.88ms
+(9 samples). Serialization median0.085ms/p950.120ms; largest block3716bytes.
+The 13.12ms p95 difference is within the proposed20ms review threshold, but this
+small, unconstrained-host sample is not a Cloud Run or strength benchmark.
+[Measurement identities and source hashes](review/w6-measurements.json).
 
 ## Released interface findings
 
@@ -23,7 +54,7 @@ in `requirements.lock`. The source references below are relative to that install
 | Evidence | Released capability | Website boundary / limitation |
 | --- | --- | --- |
 | Chosen move, selection duration, complete response duration, setup duration, configured branch limit | Website measures these around the released call | These are measurements or configuration, not positions explored or search depth. The 500-branch budget is not an observed node count. |
-| Root evaluation and candidate move evaluations | `valanga/policy.py:20–27` defines `Recommendation.evaluation` and `branch_evals`; `anemone/tree_exploration.py:813–825` populates them | Already returned by `Player.select_move`; website currently retains the move and timings only. Candidate JSON is a website change after semantics and overhead validation. |
+| Root evaluation and candidate move evaluations | `valanga/policy.py:20–27` defines `Recommendation.evaluation` and `branch_evals`; `anemone/tree_exploration.py:813–825` populates them | Already returned by `Player.select_move`; W6 locally retains these values only when the user opts in; the deployed W5 image retains move and timings only. |
 | Which candidate moves were evaluated | `anemone/tree_exploration.py:147–160` maps existing root child links to named values, skipping absent children | Say “evaluated candidates”, not “all legal moves”. An absent move has no reported evaluation; it is not worse or impossible. |
 | Actual positions and branches represented in a search | `anemone/trees/tree.py:35–42` maintains `nodes_count` and `branch_count`; `anemone/tree_exploration.py:99–104` returns the tree with the recommendation | Available when driving the public Anemone runtime; not included in Chipiron’s normal `Recommendation`. Branch openings and nodes are different quantities, including when a node already exists. |
 | Principal variation (PV) | `anemone/node_evaluation/tree/node_tree_evaluation.py:363–366` exposes `best_branch_sequence`; debug snapshots carry `principal_variation` | The runtime contains this evidence, but Chipiron’s selected recommendation does not promise a named PV. `Value.line` is only an optional list of branch keys (`valanga/evaluations.py:41–52`); it must not be relabeled as a guaranteed PV. |

@@ -21,9 +21,24 @@
   };
   const sessions = Object.fromEntries(["chess", "checkers"].map(game => [game, {
     game, position: null, path: [], flipped: false, busy: false,
-    epoch: 0, controller: null, lastSearch: null, error: null
+    epoch: 0, controller: null, lastSearch: null, error: null,
+    includeEvidence: false, evidence: null, preview: null, previewError: null,
+    previewBusy: false, previewController: null, previewEpoch: 0, allCandidates: false
   }]));
   let active = sessions.chess;
+  function cancelPreview(session = active) {
+    session.previewEpoch += 1;
+    session.previewController?.abort();
+    session.previewController = null;
+    session.previewBusy = false;
+  }
+  function clearEvidence(session = active) {
+    cancelPreview(session);
+    session.evidence = null;
+    session.preview = null;
+    session.previewError = null;
+    session.allCandidates = false;
+  }
   function cancelRequest(session = active) {
     session.epoch += 1;
     if (session.controller) session.controller.abort();
@@ -35,7 +50,7 @@
       signal: session.controller.signal
     };
   }
-  async function post(url, moves, signal, session) {
+  async function post(url, moves, signal, session, extra = {}) {
     const response = await fetch(url, {
       method: "POST",
       headers: {
@@ -43,7 +58,8 @@
       },
       body: JSON.stringify({
         game: session.game,
-        moves: moves
+        moves: moves,
+        ...extra
       }),
       signal: signal
     });
@@ -66,13 +82,21 @@
     render(session);
   }
   async function engineMove(ticket, signal, session = active) {
+    clearEvidence(session);
     session.busy = true;
     render(session);
     try {
-      const data = await post("/api/move", session.position.moves, signal, session);
+      const data = await post("/api/move", session.position.moves, signal, session,
+        session.includeEvidence ? {include_evidence: true} : {});
       if (ticket !== session.epoch) return;
       session.position = data;
       session.lastSearch = data.search;
+      const evidence = data.search?.evidence;
+      if (session.includeEvidence && evidence?.schema_version === 1 &&
+          evidence.source === "released_recommendation" && evidence.game === session.game &&
+          evidence.perspective === "white" && Array.isArray(evidence.moves) &&
+          JSON.stringify(evidence.moves) === JSON.stringify(data.moves.slice(0, -1)) &&
+          Array.isArray(evidence.candidates)) session.evidence = evidence;
       session.busy = false;
       render(session);
     } catch (error) {
@@ -82,6 +106,7 @@
   async function load(moves, reply = false, session = active) {
     const {ticket: ticket, signal: signal} = cancelRequest(session);
     clearError(session);
+    clearEvidence(session);
     session.busy = true;
     render(session);
     try {
@@ -93,6 +118,131 @@
       if (reply && !data.outcome && data.turn === "black") await engineMove(ticket, signal, session);
     } catch (error) {
       showError(error, ticket, session);
+    }
+  }
+  function scoreLabel(value) {
+    if (!value || !Number.isFinite(value.score)) return "Not reported";
+    const score = value.score;
+    const number = `${score > 0 ? "+" : ""}${score.toFixed(3)}`;
+    if (value.certainty === "terminal") return `${number} · terminal result`;
+    if (value.certainty === "forced") return `${number} · reported forced result`;
+    return number;
+  }
+  async function previewCandidate(move, session = active) {
+    const evidence = session.evidence;
+    const candidate = evidence?.candidates.find(item => item.move === move);
+    if (!candidate) return;
+    cancelPreview(session);
+    const ticket = session.previewEpoch;
+    session.previewController = new AbortController;
+    session.preview = {move, label: candidate.label || move, position: null};
+    session.previewError = null;
+    session.previewBusy = true;
+    renderEvidence(session);
+    try {
+      const position = await post("/api/position", [...evidence.moves, move],
+        session.previewController.signal, session);
+      if (ticket !== session.previewEpoch || session.evidence !== evidence) return;
+      session.preview.position = position;
+      session.previewBusy = false;
+      renderEvidence(session);
+    } catch (error) {
+      if (ticket !== session.previewEpoch || error.name === "AbortError") return;
+      session.previewBusy = false;
+      session.previewError = "This position preview could not be loaded. Select the move to retry. Your game is unchanged.";
+      renderEvidence(session);
+    }
+  }
+  function renderEvidence(session = active) {
+    if (session !== active) return;
+    $("include-evidence").checked = session.includeEvidence;
+    const evidence = session.evidence;
+    $("candidate-panel").hidden = !evidence;
+    $("evidence-hint").textContent = evidence ?
+      "Select a move below to inspect its resulting position. Your game stays exactly where it is." :
+      session.includeEvidence ? session.busy ? "The next completed reply will include any available candidate evaluations." :
+      "Ready for your next engine reply. Earlier replies cannot be inspected without another search." :
+      "Turn this on before your next move. It uses the completed search; exploring a move never starts another one.";
+    if (!evidence) {
+      $("candidate-preview").hidden = true;
+      $("preview-board").replaceChildren();
+      $("candidate-list").replaceChildren();
+      return;
+    }
+    $("candidate-context").textContent = `Alternatives to Black’s last reply, after ${evidence.moves.at(-1) || "the starting position"}.`;
+    $("evaluation-scale").textContent = evidence.scale === "material" ?
+      "Material estimate: men count as 1, kings as 2, White minus Black. Do not compare it with chess scores." :
+      "Chess uses the neural evaluator’s own scale. These numbers are neither pawns nor percentages.";
+    $("root-evaluation").hidden = !Number.isFinite(evidence.root_value?.score);
+    $("root-evaluation").textContent = `Position before the reply: ${scoreLabel(evidence.root_value)}. Candidate values below assess each continuation.`;
+    const focused = document.activeElement?.dataset.candidate;
+    $("candidate-list").replaceChildren();
+    const candidates = evidence.candidates.filter(item => item && typeof item.move === "string" && typeof item.label === "string" && Number.isFinite(item.value?.score)).slice(0, 32);
+    const shown = session.allCandidates ? candidates : candidates.slice(0, 5);
+    for (const candidate of shown) {
+      if (typeof candidate.move !== "string") continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "candidate-row";
+      button.dataset.candidate = candidate.move;
+      button.setAttribute("aria-pressed", String(session.preview?.move === candidate.move));
+      const name = document.createElement("span");
+      name.className = "candidate-name";
+      name.textContent = candidate.label || candidate.move;
+      if (candidate.selected) {
+        const selected = document.createElement("small");
+        selected.textContent = "Played";
+        name.append(selected);
+      }
+      const value = document.createElement("span");
+      value.className = "candidate-value";
+      value.textContent = scoreLabel(candidate.value);
+      button.append(name, value);
+      button.addEventListener("click", () => previewCandidate(candidate.move, session));
+      $("candidate-list").append(button);
+      if (focused === candidate.move) button.focus({preventScroll: true});
+    }
+    $("show-candidates").hidden = candidates.length <= 5;
+    $("show-candidates").textContent = session.allCandidates ? "Show fewer moves" : `Show all ${candidates.length} evaluated moves`;
+    $("candidate-coverage").textContent = candidates.length ?
+      `${shown.length} of ${candidates.length} reported candidates shown${evidence.truncated ? "; the evidence was shortened" : ""}. Select a row to preview it.` :
+      "The engine reported no candidate evaluations for this reply. Your game is still ready to play.";
+    const preview = session.preview;
+    $("candidate-preview").hidden = !preview;
+    $("preview-board").replaceChildren();
+    $("preview-error").hidden = !session.previewError;
+    $("preview-error").textContent = session.previewError || "";
+    if (!preview) return;
+    $("preview-title").textContent = `After ${preview.label}`;
+    $("preview-status").textContent = session.previewBusy ? "Loading this position — no search is running." :
+      preview.position ? "Read-only preview. Choose another candidate to compare." : "";
+    $("preview-board").hidden = !preview.position;
+    if (!preview.position) return;
+    const description = Object.entries(preview.position.pieces).map(([square, piece]) =>
+      `${piece[0] === "w" ? "White" : "Black"} ${session.game === "chess" ? pieceNames[piece[1]] : piece[1] === "k" ? "king" : "man"} ${square}`).join(", ");
+    $("preview-board").setAttribute("aria-label", `Read-only ${session.game} position after ${preview.label}; live game unchanged. ${description}.`);
+    const keys = Array.from({length: 64}, (_, i) => "abcdefgh"[i % 8] + String(8 - Math.floor(i / 8)));
+    if (session.flipped) keys.reverse();
+    for (const square of keys) {
+      const cell = document.createElement("span");
+      cell.dataset.previewSquare = square;
+      const file = square.charCodeAt(0) - 97, rank = Number(square[1]);
+      cell.className = `square${(file + rank) % 2 === 1 ? " dark" : ""}${preview.position.last_move_path?.includes(square) ? " last" : ""}`;
+      cell.setAttribute("aria-hidden", "true");
+      const piece = preview.position.pieces[square];
+      if (piece) {
+        const token = document.createElement("span");
+        token.className = `${session.game === "chess" ? "piece" : "disc"}${piece[0] === "w" ? " white" : ""}`;
+        if (session.game === "chess") token.textContent = symbols[piece[1]];
+        else if (piece[1] === "k") {
+          const crown = document.createElement("span");
+          crown.className = "crown";
+          crown.textContent = "♛";
+          token.append(crown);
+        }
+        cell.append(token);
+      }
+      $("preview-board").append(cell);
     }
   }
   function possible(session = active) {
@@ -167,6 +317,7 @@
     $("response-time").textContent = session.lastSearch ? `${(session.lastSearch.request_ms / 1e3).toFixed(2)} s` : "—";
     $("limit").textContent = session.lastSearch ? String(session.lastSearch.tree_branch_limit) : "500";
     $("search-state").textContent = session.lastSearch ? "Measured" : "Awaiting a move";
+    renderEvidence(session);
     const focused = document.activeElement?.dataset.square;
     const keys = Array.from({
       length: 64
@@ -288,6 +439,15 @@
     const square = event.target.closest("[data-square]")?.dataset.square;
     if (square) selectSquare(square);
   }));
+  $("include-evidence").addEventListener("change", () => {
+    active.includeEvidence = $("include-evidence").checked;
+    if (!active.includeEvidence) clearEvidence(active);
+    renderEvidence();
+  });
+  $("show-candidates").addEventListener("click", () => {
+    active.allCandidates = !active.allCandidates;
+    renderEvidence();
+  });
   $("reset").addEventListener("click", (() => {
     active.lastSearch = null;
     load([]);
@@ -321,6 +481,7 @@
   document.querySelectorAll("[data-game]").forEach((button => button.addEventListener("click", (() => {
     if (active.game === button.dataset.game) return;
     if ($("choice-dialog").open) $("choice-dialog").close();
+    cancelPreview(active);
     active = sessions[button.dataset.game];
     document.querySelectorAll("[data-game]").forEach((item => item.setAttribute("aria-pressed", String(item === button))));
     if (active.position || active.busy || active.error) render();

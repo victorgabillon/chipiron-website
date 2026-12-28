@@ -1,0 +1,2504 @@
+{
+  "status": "passed",
+  "error": null,
+  "observed_at": "2026-12-28T20:28:33Z",
+  "base": "https://w-preview---chipiron-hxfapc4mja-ew.a.run.app",
+  "identity": {
+    "backend": "Linux CPU; Python chess boards",
+    "engine_release": "https://github.com/victorgabillon/chipiron/releases/tag/v0.3.0",
+    "engine_version": "0.3.0",
+    "engine_wheel_sha256": "ece7c27059481ccc686c0ed1d28436a36c3108b379b59f66519cf677ed9d2301",
+    "model_id": "VictorGabillon/chipiron/prelu_no_bug@aca176fab32ff2d2e560b68b9bba07687ba08618",
+    "revision": "chipiron-w-52361498331-52377564825-1",
+    "tablebases": "disabled; no Syzygy files packaged",
+    "website_commit": "8c02008ecb89151102ab5855bf9d5651672a89ac"
+  },
+  "wall_seconds": 160.76,
+  "limits": {
+    "max_requests": 132,
+    "max_loop_seconds": 165,
+    "cpu": 1,
+    "memory_mib": 768,
+    "branch_budget": 500,
+    "seed": 0
+  },
+  "warm_http_ms": {
+    "n": 128,
+    "median": 1059.81,
+    "p95": 1338.25,
+    "min": 851.53,
+    "max": 1816.61
+  },
+  "warm_engine_ms": {
+    "n": 128,
+    "median": 957.08,
+    "p95": 1247.18,
+    "min": 753.29,
+    "max": 1713.02
+  },
+  "fresh_engine_http_ms": {
+    "n": 2,
+    "median": 9613.29,
+    "p95": 12720.07,
+    "min": 6506.51,
+    "max": 12720.07
+  },
+  "fresh_engine_ms": {
+    "n": 2,
+    "median": 8906.92,
+    "p95": 11424.86,
+    "min": 6388.97,
+    "max": 11424.86
+  },
+  "selection_ms": {
+    "n": 130,
+    "median": 668.51,
+    "p95": 919.02,
+    "min": 495.32,
+    "max": 1213.2
+  },
+  "max_worker_rss_bytes": 355000320,
+  "concurrent_statuses": [
+    200,
+    200
+  ],
+  "fresh_worker_indices": [
+    97,
+    98
+  ],
+  "same_position_deterministic": true,
+  "limitations": "HTTP includes client network/TLS. Fresh imports are worker starts/recycling, not controlled scale-to-zero container starts. Per-instance assignment is unobservable. Crash/death/CPU-limit proofs reused from exact main image CI.",
+  "source_run": 52361498331,
+  "preview_run": 52377564825,
+  "image_id": "sha256:3e27bed169265967fe606c81e0e029026f86a990cb5dad68a22206922480de98",
+  "archive_sha256": "1a913c8ec305c775ee06121a8bad9be364d446ea8296362581ffc75141cf70d6",
+  "published_image": "europe-west1-docker.pkg.dev/chipironchess/cloud-run-source-deploy/chipiron@sha256:60b343d699a74d954ea1a4bfaff325b2e7d9ea1ad71aca843f095d74568ef5e7",
+  "samples": [
+    {
+      "index": 1,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 958.49,
+      "cpu_ms": 880.0,
+      "elapsed_ms": 628.55,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 894.24,
+      "setup_ms": 87.58,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.42,
+      "worker_ms": 893.54,
+      "worker_peak_rss_bytes": 284131328
+    },
+    {
+      "index": 2,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1082.28,
+      "cpu_ms": 1010.0,
+      "elapsed_ms": 781.91,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 1023.94,
+      "setup_ms": 68.95,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.61,
+      "worker_ms": 1023.37,
+      "worker_peak_rss_bytes": 284131328
+    },
+    {
+      "index": 3,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1239.19,
+      "cpu_ms": 1160.0,
+      "elapsed_ms": 926.9,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1171.66,
+      "setup_ms": 77.26,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.41,
+      "worker_ms": 1171.09,
+      "worker_peak_rss_bytes": 285179904
+    },
+    {
+      "index": 4,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 911.59,
+      "cpu_ms": 830.0,
+      "elapsed_ms": 582.89,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 843.5,
+      "setup_ms": 78.38,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.48,
+      "worker_ms": 842.94,
+      "worker_peak_rss_bytes": 285356032
+    },
+    {
+      "index": 5,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1074.28,
+      "cpu_ms": 1000.0,
+      "elapsed_ms": 756.66,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 1018.56,
+      "setup_ms": 71.19,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.95,
+      "worker_ms": 1017.93,
+      "worker_peak_rss_bytes": 285356032
+    },
+    {
+      "index": 6,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1277.71,
+      "cpu_ms": 1180.0,
+      "elapsed_ms": 917.96,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1199.71,
+      "setup_ms": 76.18,
+      "tree_branch_limit": 500,
+      "validation_ms": 5.13,
+      "worker_ms": 1198.85,
+      "worker_peak_rss_bytes": 287768576
+    },
+    {
+      "index": 7,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 953.57,
+      "cpu_ms": 860.0,
+      "elapsed_ms": 599.13,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 884.65,
+      "setup_ms": 96.15,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.22,
+      "worker_ms": 883.76,
+      "worker_peak_rss_bytes": 287924224
+    },
+    {
+      "index": 8,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1003.21,
+      "cpu_ms": 920.0,
+      "elapsed_ms": 694.65,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 934.91,
+      "setup_ms": 62.59,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.92,
+      "worker_ms": 933.95,
+      "worker_peak_rss_bytes": 287924224
+    },
+    {
+      "index": 9,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1307.18,
+      "cpu_ms": 1200.0,
+      "elapsed_ms": 919.02,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1239.05,
+      "setup_ms": 87.19,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.68,
+      "worker_ms": 1238.4,
+      "worker_peak_rss_bytes": 289406976
+    },
+    {
+      "index": 10,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1119.07,
+      "cpu_ms": 940.0,
+      "elapsed_ms": 669.95,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 965.5,
+      "setup_ms": 86.81,
+      "tree_branch_limit": 500,
+      "validation_ms": 5.09,
+      "worker_ms": 964.69,
+      "worker_peak_rss_bytes": 290611200
+    },
+    {
+      "index": 11,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1092.99,
+      "cpu_ms": 1000.0,
+      "elapsed_ms": 766.95,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 1017.49,
+      "setup_ms": 74.06,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.81,
+      "worker_ms": 1016.6,
+      "worker_peak_rss_bytes": 290611200
+    },
+    {
+      "index": 12,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1352.28,
+      "cpu_ms": 1160.0,
+      "elapsed_ms": 914.31,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1182.32,
+      "setup_ms": 84.29,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.17,
+      "worker_ms": 1181.7,
+      "worker_peak_rss_bytes": 291971072
+    },
+    {
+      "index": 13,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 851.53,
+      "cpu_ms": 760.0,
+      "elapsed_ms": 530.3,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 781.97,
+      "setup_ms": 77.44,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.27,
+      "worker_ms": 781.29,
+      "worker_peak_rss_bytes": 292130816
+    },
+    {
+      "index": 14,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1012.76,
+      "cpu_ms": 940.0,
+      "elapsed_ms": 689.89,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 949.71,
+      "setup_ms": 60.74,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.51,
+      "worker_ms": 949.11,
+      "worker_peak_rss_bytes": 292130816
+    },
+    {
+      "index": 15,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1296.6,
+      "cpu_ms": 1190.0,
+      "elapsed_ms": 910.23,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1214.24,
+      "setup_ms": 76.77,
+      "tree_branch_limit": 500,
+      "validation_ms": 5.56,
+      "worker_ms": 1212.78,
+      "worker_peak_rss_bytes": 294539264
+    },
+    {
+      "index": 16,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1047.99,
+      "cpu_ms": 880.0,
+      "elapsed_ms": 589.19,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 892.02,
+      "setup_ms": 95.57,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.8,
+      "worker_ms": 891.23,
+      "worker_peak_rss_bytes": 294703104
+    },
+    {
+      "index": 17,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1052.65,
+      "cpu_ms": 970.0,
+      "elapsed_ms": 725.23,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 985.08,
+      "setup_ms": 68.66,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.22,
+      "worker_ms": 983.85,
+      "worker_peak_rss_bytes": 294703104
+    },
+    {
+      "index": 18,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1162.92,
+      "cpu_ms": 1070.0,
+      "elapsed_ms": 842.33,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1087.87,
+      "setup_ms": 74.55,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.33,
+      "worker_ms": 1087.34,
+      "worker_peak_rss_bytes": 296239104
+    },
+    {
+      "index": 19,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 958.5,
+      "cpu_ms": 740.0,
+      "elapsed_ms": 504.78,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 756.03,
+      "setup_ms": 73.7,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.3,
+      "worker_ms": 755.38,
+      "worker_peak_rss_bytes": 297435136
+    },
+    {
+      "index": 20,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1024.83,
+      "cpu_ms": 870.0,
+      "elapsed_ms": 640.05,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 884.07,
+      "setup_ms": 62.97,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.82,
+      "worker_ms": 883.36,
+      "worker_peak_rss_bytes": 297435136
+    },
+    {
+      "index": 21,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1228.89,
+      "cpu_ms": 1050.0,
+      "elapsed_ms": 805.3,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1059.84,
+      "setup_ms": 74.17,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.18,
+      "worker_ms": 1059.02,
+      "worker_peak_rss_bytes": 298815488
+    },
+    {
+      "index": 22,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 904.11,
+      "cpu_ms": 830.0,
+      "elapsed_ms": 561.12,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 837.52,
+      "setup_ms": 78.53,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.62,
+      "worker_ms": 836.94,
+      "worker_peak_rss_bytes": 299008000
+    },
+    {
+      "index": 23,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1040.64,
+      "cpu_ms": 880.0,
+      "elapsed_ms": 639.55,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 901.14,
+      "setup_ms": 74.25,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.91,
+      "worker_ms": 900.47,
+      "worker_peak_rss_bytes": 299008000
+    },
+    {
+      "index": 24,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1228.74,
+      "cpu_ms": 1050.0,
+      "elapsed_ms": 808.28,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1067.22,
+      "setup_ms": 74.14,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.85,
+      "worker_ms": 1066.62,
+      "worker_peak_rss_bytes": 301404160
+    },
+    {
+      "index": 25,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1024.17,
+      "cpu_ms": 810.0,
+      "elapsed_ms": 556.82,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 827.32,
+      "setup_ms": 76.15,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.35,
+      "worker_ms": 826.65,
+      "worker_peak_rss_bytes": 301572096
+    },
+    {
+      "index": 26,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1009.64,
+      "cpu_ms": 930.0,
+      "elapsed_ms": 676.41,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 942.75,
+      "setup_ms": 61.83,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.99,
+      "worker_ms": 942.07,
+      "worker_peak_rss_bytes": 301764608
+    },
+    {
+      "index": 27,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1163.29,
+      "cpu_ms": 1080.0,
+      "elapsed_ms": 828.25,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1094.98,
+      "setup_ms": 81.12,
+      "tree_branch_limit": 500,
+      "validation_ms": 7.41,
+      "worker_ms": 1094.37,
+      "worker_peak_rss_bytes": 302956544
+    },
+    {
+      "index": 28,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 909.73,
+      "cpu_ms": 740.0,
+      "elapsed_ms": 508.89,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 755.68,
+      "setup_ms": 72.79,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.06,
+      "worker_ms": 755.06,
+      "worker_peak_rss_bytes": 303149056
+    },
+    {
+      "index": 29,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 915.93,
+      "cpu_ms": 850.0,
+      "elapsed_ms": 627.58,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 860.72,
+      "setup_ms": 58.8,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.76,
+      "worker_ms": 860.17,
+      "worker_peak_rss_bytes": 303341568
+    },
+    {
+      "index": 30,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1136.99,
+      "cpu_ms": 1050.0,
+      "elapsed_ms": 812.89,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1070.53,
+      "setup_ms": 76.31,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.75,
+      "worker_ms": 1069.91,
+      "worker_peak_rss_bytes": 305606656
+    },
+    {
+      "index": 31,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1030.84,
+      "cpu_ms": 740.0,
+      "elapsed_ms": 495.32,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 753.29,
+      "setup_ms": 71.91,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.74,
+      "worker_ms": 752.74,
+      "worker_peak_rss_bytes": 305745920
+    },
+    {
+      "index": 32,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 932.52,
+      "cpu_ms": 860.0,
+      "elapsed_ms": 621.03,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 869.92,
+      "setup_ms": 58.54,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.54,
+      "worker_ms": 869.37,
+      "worker_peak_rss_bytes": 305745920
+    },
+    {
+      "index": 33,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1238.31,
+      "cpu_ms": 1070.0,
+      "elapsed_ms": 821.17,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1088.19,
+      "setup_ms": 76.56,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.86,
+      "worker_ms": 1087.64,
+      "worker_peak_rss_bytes": 307159040
+    },
+    {
+      "index": 34,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 857.42,
+      "cpu_ms": 790.0,
+      "elapsed_ms": 522.8,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 793.88,
+      "setup_ms": 76.32,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.03,
+      "worker_ms": 793.35,
+      "worker_peak_rss_bytes": 308400128
+    },
+    {
+      "index": 35,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 928.47,
+      "cpu_ms": 860.0,
+      "elapsed_ms": 629.07,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 873.87,
+      "setup_ms": 59.68,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.49,
+      "worker_ms": 873.35,
+      "worker_peak_rss_bytes": 308400128
+    },
+    {
+      "index": 36,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1232.08,
+      "cpu_ms": 1070.0,
+      "elapsed_ms": 807.62,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1079.7,
+      "setup_ms": 72.12,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.21,
+      "worker_ms": 1079.0,
+      "worker_peak_rss_bytes": 309792768
+    },
+    {
+      "index": 37,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 898.15,
+      "cpu_ms": 820.0,
+      "elapsed_ms": 559.81,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 835.69,
+      "setup_ms": 79.88,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.66,
+      "worker_ms": 835.07,
+      "worker_peak_rss_bytes": 309985280
+    },
+    {
+      "index": 38,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 991.94,
+      "cpu_ms": 920.0,
+      "elapsed_ms": 662.83,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 925.96,
+      "setup_ms": 59.59,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.65,
+      "worker_ms": 925.38,
+      "worker_peak_rss_bytes": 309985280
+    },
+    {
+      "index": 39,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1174.12,
+      "cpu_ms": 1090.0,
+      "elapsed_ms": 828.79,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1110.24,
+      "setup_ms": 81.38,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.21,
+      "worker_ms": 1109.59,
+      "worker_peak_rss_bytes": 312393728
+    },
+    {
+      "index": 40,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 858.3,
+      "cpu_ms": 780.0,
+      "elapsed_ms": 518.14,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 796.8,
+      "setup_ms": 77.68,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.16,
+      "worker_ms": 796.18,
+      "worker_peak_rss_bytes": 312573952
+    },
+    {
+      "index": 41,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 941.61,
+      "cpu_ms": 870.0,
+      "elapsed_ms": 622.08,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 882.04,
+      "setup_ms": 61.4,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.7,
+      "worker_ms": 881.43,
+      "worker_peak_rss_bytes": 312573952
+    },
+    {
+      "index": 42,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1280.16,
+      "cpu_ms": 1190.0,
+      "elapsed_ms": 926.87,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1210.54,
+      "setup_ms": 75.42,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.06,
+      "worker_ms": 1209.95,
+      "worker_peak_rss_bytes": 313937920
+    },
+    {
+      "index": 43,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 900.23,
+      "cpu_ms": 820.0,
+      "elapsed_ms": 546.38,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 830.69,
+      "setup_ms": 73.92,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.13,
+      "worker_ms": 830.11,
+      "worker_peak_rss_bytes": 315138048
+    },
+    {
+      "index": 44,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1006.95,
+      "cpu_ms": 930.0,
+      "elapsed_ms": 667.75,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 945.24,
+      "setup_ms": 61.5,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.57,
+      "worker_ms": 944.65,
+      "worker_peak_rss_bytes": 315138048
+    },
+    {
+      "index": 45,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1362.22,
+      "cpu_ms": 1160.0,
+      "elapsed_ms": 880.97,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1182.61,
+      "setup_ms": 81.61,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.4,
+      "worker_ms": 1181.97,
+      "worker_peak_rss_bytes": 316579840
+    },
+    {
+      "index": 46,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1042.66,
+      "cpu_ms": 900.0,
+      "elapsed_ms": 613.19,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 912.12,
+      "setup_ms": 84.76,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.28,
+      "worker_ms": 911.55,
+      "worker_peak_rss_bytes": 316936192
+    },
+    {
+      "index": 47,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1041.03,
+      "cpu_ms": 940.0,
+      "elapsed_ms": 669.27,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 960.6,
+      "setup_ms": 59.94,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.16,
+      "worker_ms": 959.96,
+      "worker_peak_rss_bytes": 316936192
+    },
+    {
+      "index": 48,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1317.68,
+      "cpu_ms": 1230.0,
+      "elapsed_ms": 936.31,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1248.83,
+      "setup_ms": 87.62,
+      "tree_branch_limit": 500,
+      "validation_ms": 5.0,
+      "worker_ms": 1248.15,
+      "worker_peak_rss_bytes": 319328256
+    },
+    {
+      "index": 49,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 972.7,
+      "cpu_ms": 890.0,
+      "elapsed_ms": 587.82,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 902.84,
+      "setup_ms": 79.4,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.15,
+      "worker_ms": 902.27,
+      "worker_peak_rss_bytes": 319795200
+    },
+    {
+      "index": 50,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1005.44,
+      "cpu_ms": 940.0,
+      "elapsed_ms": 661.35,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 946.29,
+      "setup_ms": 61.7,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.33,
+      "worker_ms": 945.7,
+      "worker_peak_rss_bytes": 319795200
+    },
+    {
+      "index": 51,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1258.04,
+      "cpu_ms": 1180.0,
+      "elapsed_ms": 874.15,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1195.1,
+      "setup_ms": 85.87,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.59,
+      "worker_ms": 1194.55,
+      "worker_peak_rss_bytes": 321196032
+    },
+    {
+      "index": 52,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1186.66,
+      "cpu_ms": 820.0,
+      "elapsed_ms": 534.8,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 829.8,
+      "setup_ms": 77.87,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.11,
+      "worker_ms": 829.24,
+      "worker_peak_rss_bytes": 322424832
+    },
+    {
+      "index": 53,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1100.85,
+      "cpu_ms": 1000.0,
+      "elapsed_ms": 715.0,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 1029.8,
+      "setup_ms": 69.87,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.55,
+      "worker_ms": 1029.23,
+      "worker_peak_rss_bytes": 322424832
+    },
+    {
+      "index": 54,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1277.98,
+      "cpu_ms": 1190.0,
+      "elapsed_ms": 893.32,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1209.49,
+      "setup_ms": 80.29,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.98,
+      "worker_ms": 1208.88,
+      "worker_peak_rss_bytes": 323690496
+    },
+    {
+      "index": 55,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 955.68,
+      "cpu_ms": 870.0,
+      "elapsed_ms": 554.37,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 887.2,
+      "setup_ms": 82.06,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.33,
+      "worker_ms": 886.65,
+      "worker_peak_rss_bytes": 323846144
+    },
+    {
+      "index": 56,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1217.48,
+      "cpu_ms": 1130.0,
+      "elapsed_ms": 804.97,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 1159.29,
+      "setup_ms": 74.01,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.16,
+      "worker_ms": 1158.53,
+      "worker_peak_rss_bytes": 323846144
+    },
+    {
+      "index": 57,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1215.86,
+      "cpu_ms": 1130.0,
+      "elapsed_ms": 835.28,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1152.04,
+      "setup_ms": 84.52,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.36,
+      "worker_ms": 1151.25,
+      "worker_peak_rss_bytes": 326262784
+    },
+    {
+      "index": 58,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 886.33,
+      "cpu_ms": 810.0,
+      "elapsed_ms": 516.92,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 818.77,
+      "setup_ms": 78.15,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.25,
+      "worker_ms": 818.12,
+      "worker_peak_rss_bytes": 326451200
+    },
+    {
+      "index": 59,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 978.14,
+      "cpu_ms": 900.0,
+      "elapsed_ms": 612.19,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 909.8,
+      "setup_ms": 64.66,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.77,
+      "worker_ms": 909.17,
+      "worker_peak_rss_bytes": 326643712
+    },
+    {
+      "index": 60,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1302.86,
+      "cpu_ms": 1220.0,
+      "elapsed_ms": 914.99,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1237.06,
+      "setup_ms": 76.69,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.11,
+      "worker_ms": 1236.47,
+      "worker_peak_rss_bytes": 327831552
+    },
+    {
+      "index": 61,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 893.85,
+      "cpu_ms": 820.0,
+      "elapsed_ms": 524.13,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 831.58,
+      "setup_ms": 75.97,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.02,
+      "worker_ms": 831.0,
+      "worker_peak_rss_bytes": 329048064
+    },
+    {
+      "index": 62,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 959.8,
+      "cpu_ms": 890.0,
+      "elapsed_ms": 604.83,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 901.24,
+      "setup_ms": 56.69,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.43,
+      "worker_ms": 900.63,
+      "worker_peak_rss_bytes": 329048064
+    },
+    {
+      "index": 63,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1188.28,
+      "cpu_ms": 1100.0,
+      "elapsed_ms": 812.53,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1118.56,
+      "setup_ms": 78.44,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.18,
+      "worker_ms": 1117.96,
+      "worker_peak_rss_bytes": 330407936
+    },
+    {
+      "index": 64,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 900.95,
+      "cpu_ms": 820.0,
+      "elapsed_ms": 500.25,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 835.15,
+      "setup_ms": 73.69,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.08,
+      "worker_ms": 834.63,
+      "worker_peak_rss_bytes": 330584064
+    },
+    {
+      "index": 65,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1003.47,
+      "cpu_ms": 910.0,
+      "elapsed_ms": 629.52,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 924.83,
+      "setup_ms": 59.72,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.97,
+      "worker_ms": 924.23,
+      "worker_peak_rss_bytes": 330584064
+    },
+    {
+      "index": 66,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1231.22,
+      "cpu_ms": 1150.0,
+      "elapsed_ms": 841.92,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1161.95,
+      "setup_ms": 79.8,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.58,
+      "worker_ms": 1161.44,
+      "worker_peak_rss_bytes": 333017088
+    },
+    {
+      "index": 67,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 900.76,
+      "cpu_ms": 810.0,
+      "elapsed_ms": 512.37,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 822.08,
+      "setup_ms": 75.44,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.16,
+      "worker_ms": 821.41,
+      "worker_peak_rss_bytes": 333209600
+    },
+    {
+      "index": 68,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 953.93,
+      "cpu_ms": 880.0,
+      "elapsed_ms": 608.45,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 894.22,
+      "setup_ms": 58.54,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.37,
+      "worker_ms": 893.66,
+      "worker_peak_rss_bytes": 333209600
+    },
+    {
+      "index": 69,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1248.59,
+      "cpu_ms": 1100.0,
+      "elapsed_ms": 799.45,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1113.55,
+      "setup_ms": 72.53,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.2,
+      "worker_ms": 1112.95,
+      "worker_peak_rss_bytes": 334561280
+    },
+    {
+      "index": 70,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 923.26,
+      "cpu_ms": 810.0,
+      "elapsed_ms": 505.57,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 825.63,
+      "setup_ms": 73.41,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.09,
+      "worker_ms": 825.01,
+      "worker_peak_rss_bytes": 335761408
+    },
+    {
+      "index": 71,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1053.14,
+      "cpu_ms": 930.0,
+      "elapsed_ms": 640.26,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 939.2,
+      "setup_ms": 59.92,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.56,
+      "worker_ms": 938.58,
+      "worker_peak_rss_bytes": 335761408
+    },
+    {
+      "index": 72,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1334.27,
+      "cpu_ms": 1240.0,
+      "elapsed_ms": 898.02,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1272.29,
+      "setup_ms": 73.82,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.11,
+      "worker_ms": 1271.67,
+      "worker_peak_rss_bytes": 337170432
+    },
+    {
+      "index": 73,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 923.02,
+      "cpu_ms": 850.0,
+      "elapsed_ms": 542.05,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 865.77,
+      "setup_ms": 74.49,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.12,
+      "worker_ms": 865.16,
+      "worker_peak_rss_bytes": 337367040
+    },
+    {
+      "index": 74,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1047.35,
+      "cpu_ms": 900.0,
+      "elapsed_ms": 612.29,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 913.61,
+      "setup_ms": 58.27,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.49,
+      "worker_ms": 913.01,
+      "worker_peak_rss_bytes": 337367040
+    },
+    {
+      "index": 75,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1291.16,
+      "cpu_ms": 1210.0,
+      "elapsed_ms": 816.91,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1228.77,
+      "setup_ms": 77.8,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.39,
+      "worker_ms": 1228.16,
+      "worker_peak_rss_bytes": 338739200
+    },
+    {
+      "index": 76,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 994.06,
+      "cpu_ms": 910.0,
+      "elapsed_ms": 528.73,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 928.69,
+      "setup_ms": 78.86,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.27,
+      "worker_ms": 927.97,
+      "worker_peak_rss_bytes": 339968000
+    },
+    {
+      "index": 77,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1093.23,
+      "cpu_ms": 1010.0,
+      "elapsed_ms": 635.5,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 1028.89,
+      "setup_ms": 59.79,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.55,
+      "worker_ms": 1028.19,
+      "worker_peak_rss_bytes": 339968000
+    },
+    {
+      "index": 78,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1267.87,
+      "cpu_ms": 1180.0,
+      "elapsed_ms": 808.75,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1204.63,
+      "setup_ms": 77.02,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.54,
+      "worker_ms": 1203.97,
+      "worker_peak_rss_bytes": 341356544
+    },
+    {
+      "index": 79,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1017.68,
+      "cpu_ms": 900.0,
+      "elapsed_ms": 516.86,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 907.85,
+      "setup_ms": 74.58,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.18,
+      "worker_ms": 907.11,
+      "worker_peak_rss_bytes": 341549056
+    },
+    {
+      "index": 80,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1137.71,
+      "cpu_ms": 1060.0,
+      "elapsed_ms": 708.25,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 1072.41,
+      "setup_ms": 61.21,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.23,
+      "worker_ms": 1071.82,
+      "worker_peak_rss_bytes": 341549056
+    },
+    {
+      "index": 81,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1318.58,
+      "cpu_ms": 1180.0,
+      "elapsed_ms": 827.81,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1196.48,
+      "setup_ms": 73.49,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.28,
+      "worker_ms": 1195.75,
+      "worker_peak_rss_bytes": 343932928
+    },
+    {
+      "index": 82,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 960.43,
+      "cpu_ms": 880.0,
+      "elapsed_ms": 514.16,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 900.12,
+      "setup_ms": 74.95,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.56,
+      "worker_ms": 899.48,
+      "worker_peak_rss_bytes": 344125440
+    },
+    {
+      "index": 83,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1077.14,
+      "cpu_ms": 990.0,
+      "elapsed_ms": 628.8,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 1009.86,
+      "setup_ms": 60.96,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.87,
+      "worker_ms": 1009.14,
+      "worker_peak_rss_bytes": 344125440
+    },
+    {
+      "index": 84,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1288.05,
+      "cpu_ms": 1200.0,
+      "elapsed_ms": 811.91,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1219.55,
+      "setup_ms": 75.5,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.25,
+      "worker_ms": 1218.92,
+      "worker_peak_rss_bytes": 345493504
+    },
+    {
+      "index": 85,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1066.47,
+      "cpu_ms": 950.0,
+      "elapsed_ms": 546.09,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 964.71,
+      "setup_ms": 76.67,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.19,
+      "worker_ms": 964.05,
+      "worker_peak_rss_bytes": 346734592
+    },
+    {
+      "index": 86,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1143.19,
+      "cpu_ms": 1060.0,
+      "elapsed_ms": 664.34,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 1077.58,
+      "setup_ms": 64.02,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.58,
+      "worker_ms": 1076.97,
+      "worker_peak_rss_bytes": 346939392
+    },
+    {
+      "index": 87,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1451.7,
+      "cpu_ms": 1360.0,
+      "elapsed_ms": 916.83,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1379.76,
+      "setup_ms": 82.59,
+      "tree_branch_limit": 500,
+      "validation_ms": 5.82,
+      "worker_ms": 1378.97,
+      "worker_peak_rss_bytes": 348360704
+    },
+    {
+      "index": 88,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1074.35,
+      "cpu_ms": 970.0,
+      "elapsed_ms": 555.42,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 980.02,
+      "setup_ms": 83.68,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.27,
+      "worker_ms": 979.21,
+      "worker_peak_rss_bytes": 348524544
+    },
+    {
+      "index": 89,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1167.37,
+      "cpu_ms": 1080.0,
+      "elapsed_ms": 692.25,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 1100.67,
+      "setup_ms": 65.54,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.87,
+      "worker_ms": 1099.37,
+      "worker_peak_rss_bytes": 348524544
+    },
+    {
+      "index": 90,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1344.43,
+      "cpu_ms": 1250.0,
+      "elapsed_ms": 858.81,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1273.26,
+      "setup_ms": 92.94,
+      "tree_branch_limit": 500,
+      "validation_ms": 5.07,
+      "worker_ms": 1272.63,
+      "worker_peak_rss_bytes": 349855744
+    },
+    {
+      "index": 91,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1202.7,
+      "cpu_ms": 1000.0,
+      "elapsed_ms": 587.81,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 1013.28,
+      "setup_ms": 83.5,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.5,
+      "worker_ms": 1012.71,
+      "worker_peak_rss_bytes": 351047680
+    },
+    {
+      "index": 92,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1227.89,
+      "cpu_ms": 1060.0,
+      "elapsed_ms": 714.93,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 1083.91,
+      "setup_ms": 67.1,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.72,
+      "worker_ms": 1083.03,
+      "worker_peak_rss_bytes": 351047680
+    },
+    {
+      "index": 93,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1434.46,
+      "cpu_ms": 1240.0,
+      "elapsed_ms": 861.91,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1268.55,
+      "setup_ms": 95.52,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.68,
+      "worker_ms": 1267.09,
+      "worker_peak_rss_bytes": 352403456
+    },
+    {
+      "index": 94,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 970.83,
+      "cpu_ms": 890.0,
+      "elapsed_ms": 552.91,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 906.02,
+      "setup_ms": 81.11,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.16,
+      "worker_ms": 905.41,
+      "worker_peak_rss_bytes": 352616448
+    },
+    {
+      "index": 95,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1176.64,
+      "cpu_ms": 960.0,
+      "elapsed_ms": 631.73,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 991.18,
+      "setup_ms": 58.14,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.45,
+      "worker_ms": 990.6,
+      "worker_peak_rss_bytes": 352616448
+    },
+    {
+      "index": 96,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1318.45,
+      "cpu_ms": 1230.0,
+      "elapsed_ms": 865.78,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1247.18,
+      "setup_ms": 72.43,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.96,
+      "worker_ms": 1246.58,
+      "worker_peak_rss_bytes": 355000320
+    },
+    {
+      "index": 97,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 6506.51,
+      "cpu_ms": 990.0,
+      "elapsed_ms": 606.34,
+      "imports_ms": 4642.20217899998,
+      "move": "e7e5",
+      "request_ms": 6388.97,
+      "setup_ms": 246.2,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.92,
+      "worker_ms": 1020.88,
+      "worker_peak_rss_bytes": 282329088
+    },
+    {
+      "index": 98,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 12720.07,
+      "cpu_ms": 1120.0,
+      "elapsed_ms": 763.99,
+      "imports_ms": 9595.554888000002,
+      "move": "20-16",
+      "request_ms": 11424.86,
+      "setup_ms": 241.79,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.19,
+      "worker_ms": 1184.49,
+      "worker_peak_rss_bytes": 272486400
+    },
+    {
+      "index": 99,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1816.61,
+      "cpu_ms": 1380.0,
+      "elapsed_ms": 1213.2,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1713.02,
+      "setup_ms": 318.95,
+      "tree_branch_limit": 500,
+      "validation_ms": 6.72,
+      "worker_ms": 1712.13,
+      "worker_peak_rss_bytes": 282513408
+    },
+    {
+      "index": 100,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 990.99,
+      "cpu_ms": 780.0,
+      "elapsed_ms": 563.33,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 796.96,
+      "setup_ms": 78.22,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.37,
+      "worker_ms": 796.25,
+      "worker_peak_rss_bytes": 283377664
+    },
+    {
+      "index": 101,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1067.76,
+      "cpu_ms": 980.0,
+      "elapsed_ms": 752.46,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 995.7,
+      "setup_ms": 72.5,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.52,
+      "worker_ms": 995.05,
+      "worker_peak_rss_bytes": 282513408
+    },
+    {
+      "index": 102,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1156.95,
+      "cpu_ms": 1080.0,
+      "elapsed_ms": 854.97,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1095.79,
+      "setup_ms": 82.44,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.35,
+      "worker_ms": 1095.0,
+      "worker_peak_rss_bytes": 284426240
+    },
+    {
+      "index": 103,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 871.95,
+      "cpu_ms": 790.0,
+      "elapsed_ms": 563.92,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 804.06,
+      "setup_ms": 84.52,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.07,
+      "worker_ms": 803.38,
+      "worker_peak_rss_bytes": 284426240
+    },
+    {
+      "index": 104,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1202.83,
+      "cpu_ms": 990.0,
+      "elapsed_ms": 757.57,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 1008.0,
+      "setup_ms": 75.55,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.83,
+      "worker_ms": 1007.36,
+      "worker_peak_rss_bytes": 282513408
+    },
+    {
+      "index": 105,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1231.39,
+      "cpu_ms": 1150.0,
+      "elapsed_ms": 917.76,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1171.63,
+      "setup_ms": 79.39,
+      "tree_branch_limit": 500,
+      "validation_ms": 5.02,
+      "worker_ms": 1171.06,
+      "worker_peak_rss_bytes": 285474816
+    },
+    {
+      "index": 106,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1012.1,
+      "cpu_ms": 930.0,
+      "elapsed_ms": 653.33,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 950.03,
+      "setup_ms": 106.78,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.9,
+      "worker_ms": 949.39,
+      "worker_peak_rss_bytes": 283561984
+    },
+    {
+      "index": 107,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1027.49,
+      "cpu_ms": 940.0,
+      "elapsed_ms": 744.33,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 960.0,
+      "setup_ms": 63.83,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.2,
+      "worker_ms": 959.27,
+      "worker_peak_rss_bytes": 285474816
+    },
+    {
+      "index": 108,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1338.25,
+      "cpu_ms": 1160.0,
+      "elapsed_ms": 943.39,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1182.94,
+      "setup_ms": 77.5,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.3,
+      "worker_ms": 1182.32,
+      "worker_peak_rss_bytes": 286523392
+    },
+    {
+      "index": 109,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 927.13,
+      "cpu_ms": 840.0,
+      "elapsed_ms": 575.17,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 849.53,
+      "setup_ms": 88.98,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.05,
+      "worker_ms": 848.83,
+      "worker_peak_rss_bytes": 284610560
+    },
+    {
+      "index": 110,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1010.24,
+      "cpu_ms": 940.0,
+      "elapsed_ms": 720.25,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 954.15,
+      "setup_ms": 63.88,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.7,
+      "worker_ms": 953.37,
+      "worker_peak_rss_bytes": 286523392
+    },
+    {
+      "index": 111,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1247.12,
+      "cpu_ms": 1160.0,
+      "elapsed_ms": 907.9,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1181.99,
+      "setup_ms": 91.03,
+      "tree_branch_limit": 500,
+      "validation_ms": 5.12,
+      "worker_ms": 1181.04,
+      "worker_peak_rss_bytes": 285659136
+    },
+    {
+      "index": 112,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 879.5,
+      "cpu_ms": 800.0,
+      "elapsed_ms": 556.89,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 810.15,
+      "setup_ms": 77.41,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.58,
+      "worker_ms": 809.23,
+      "worker_peak_rss_bytes": 287916032
+    },
+    {
+      "index": 113,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1003.37,
+      "cpu_ms": 930.0,
+      "elapsed_ms": 706.54,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 942.91,
+      "setup_ms": 66.96,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.18,
+      "worker_ms": 942.01,
+      "worker_peak_rss_bytes": 285659136
+    },
+    {
+      "index": 114,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1280.02,
+      "cpu_ms": 1070.0,
+      "elapsed_ms": 827.31,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1083.13,
+      "setup_ms": 83.68,
+      "tree_branch_limit": 500,
+      "validation_ms": 5.57,
+      "worker_ms": 1082.49,
+      "worker_peak_rss_bytes": 289132544
+    },
+    {
+      "index": 115,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 918.18,
+      "cpu_ms": 830.0,
+      "elapsed_ms": 587.62,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 840.36,
+      "setup_ms": 86.75,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.77,
+      "worker_ms": 839.73,
+      "worker_peak_rss_bytes": 286842880
+    },
+    {
+      "index": 116,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 900.1,
+      "cpu_ms": 830.0,
+      "elapsed_ms": 622.05,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 840.77,
+      "setup_ms": 59.79,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.89,
+      "worker_ms": 840.18,
+      "worker_peak_rss_bytes": 289132544
+    },
+    {
+      "index": 117,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1125.57,
+      "cpu_ms": 1040.0,
+      "elapsed_ms": 815.81,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1055.59,
+      "setup_ms": 71.78,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.31,
+      "worker_ms": 1054.91,
+      "worker_peak_rss_bytes": 290504704
+    },
+    {
+      "index": 118,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 930.99,
+      "cpu_ms": 850.0,
+      "elapsed_ms": 589.03,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 866.86,
+      "setup_ms": 84.5,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.65,
+      "worker_ms": 866.14,
+      "worker_peak_rss_bytes": 287002624
+    },
+    {
+      "index": 119,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1009.34,
+      "cpu_ms": 930.0,
+      "elapsed_ms": 712.41,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 944.15,
+      "setup_ms": 64.97,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.04,
+      "worker_ms": 943.53,
+      "worker_peak_rss_bytes": 290504704
+    },
+    {
+      "index": 120,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1246.61,
+      "cpu_ms": 1160.0,
+      "elapsed_ms": 908.62,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1179.36,
+      "setup_ms": 83.43,
+      "tree_branch_limit": 500,
+      "validation_ms": 5.0,
+      "worker_ms": 1178.64,
+      "worker_peak_rss_bytes": 288243712
+    },
+    {
+      "index": 121,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1035.73,
+      "cpu_ms": 830.0,
+      "elapsed_ms": 588.02,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 851.35,
+      "setup_ms": 85.64,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.17,
+      "worker_ms": 850.71,
+      "worker_peak_rss_bytes": 288497664
+    },
+    {
+      "index": 122,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 945.22,
+      "cpu_ms": 870.0,
+      "elapsed_ms": 655.71,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 879.37,
+      "setup_ms": 60.24,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.84,
+      "worker_ms": 878.7,
+      "worker_peak_rss_bytes": 290639872
+    },
+    {
+      "index": 123,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1194.82,
+      "cpu_ms": 1100.0,
+      "elapsed_ms": 854.61,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1115.99,
+      "setup_ms": 73.11,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.36,
+      "worker_ms": 1115.4,
+      "worker_peak_rss_bytes": 292003840
+    },
+    {
+      "index": 124,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 935.29,
+      "cpu_ms": 850.0,
+      "elapsed_ms": 586.78,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 869.37,
+      "setup_ms": 85.99,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.86,
+      "worker_ms": 868.11,
+      "worker_peak_rss_bytes": 289714176
+    },
+    {
+      "index": 125,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 957.74,
+      "cpu_ms": 870.0,
+      "elapsed_ms": 652.7,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 887.15,
+      "setup_ms": 61.04,
+      "tree_branch_limit": 500,
+      "validation_ms": 2.83,
+      "worker_ms": 886.47,
+      "worker_peak_rss_bytes": 292003840
+    },
+    {
+      "index": 126,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1310.96,
+      "cpu_ms": 1170.0,
+      "elapsed_ms": 924.22,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1196.71,
+      "setup_ms": 83.9,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.41,
+      "worker_ms": 1196.12,
+      "worker_peak_rss_bytes": 290918400
+    },
+    {
+      "index": 127,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 874.56,
+      "cpu_ms": 760.0,
+      "elapsed_ms": 523.64,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 771.98,
+      "setup_ms": 73.74,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.51,
+      "worker_ms": 771.39,
+      "worker_peak_rss_bytes": 293380096
+    },
+    {
+      "index": 128,
+      "game": "checkers",
+      "input": [
+        "10-14"
+      ],
+      "http_ms": 1104.47,
+      "cpu_ms": 920.0,
+      "elapsed_ms": 693.46,
+      "imports_ms": 0,
+      "move": "20-16",
+      "request_ms": 938.22,
+      "setup_ms": 69.59,
+      "tree_branch_limit": 500,
+      "validation_ms": 3.08,
+      "worker_ms": 937.46,
+      "worker_peak_rss_bytes": 290918400
+    },
+    {
+      "index": 129,
+      "game": "chess",
+      "input": [
+        "e2e4",
+        "e7e5",
+        "g1f3"
+      ],
+      "http_ms": 1175.66,
+      "cpu_ms": 1080.0,
+      "elapsed_ms": 845.32,
+      "imports_ms": 0,
+      "move": "d7d6",
+      "request_ms": 1109.97,
+      "setup_ms": 85.18,
+      "tree_branch_limit": 500,
+      "validation_ms": 5.13,
+      "worker_ms": 1109.3,
+      "worker_peak_rss_bytes": 294600704
+    },
+    {
+      "index": 130,
+      "game": "chess",
+      "input": [
+        "e2e4"
+      ],
+      "http_ms": 1114.92,
+      "cpu_ms": 940.0,
+      "elapsed_ms": 651.41,
+      "imports_ms": 0,
+      "move": "e7e5",
+      "request_ms": 950.21,
+      "setup_ms": 90.84,
+      "tree_branch_limit": 500,
+      "validation_ms": 4.16,
+      "worker_ms": 949.52,
+      "worker_peak_rss_bytes": 292237312
+    }
+  ]
+}

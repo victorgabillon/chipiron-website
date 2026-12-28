@@ -28,6 +28,33 @@
       <a class="guide-link" href="https://algorhino-anemone.readthedocs.io/en/latest/docs/concepts.html">How Anemone searches ↗</a>
     </details>
   </section>
+  <section class="education" aria-labelledby="education-title">
+    <div class="between"><h3 id="education-title">Explore the engine’s ideas</h3><span class="tag">Optional</span></div>
+    <label class="evidence-opt-in"><input type="checkbox" id="include-evidence"> <span>Save candidate evaluations with my next replies</span></label>
+    <p class="fine" id="evidence-hint">Turn this on before your next move. It uses the completed search; exploring a move never starts another one.</p>
+    <details id="candidate-panel" hidden>
+      <summary>What else did Chipiron consider?</summary>
+      <p class="fine" id="candidate-context"></p>
+      <p class="evaluation-key"><strong>White’s perspective</strong><span>Positive favours White · negative favours Black</span></p>
+      <p class="fine" id="evaluation-scale"></p>
+      <p class="fine" id="root-evaluation" hidden></p>
+      <div class="candidate-heading"><span>Evaluated move</span><span>Estimate</span></div>
+      <div id="candidate-list" role="group" aria-label="Evaluated candidate moves"></div>
+      <button type="button" class="text-button" id="show-candidates" hidden>Show more evaluated moves</button>
+      <p class="fine" id="candidate-coverage"></p>
+      <div id="candidate-preview" hidden>
+        <div class="between"><h4 id="preview-title">Position preview</h4><span class="tag">Your game is unchanged</span></div>
+        <p id="preview-status" class="fine" role="status" aria-live="polite"></p>
+        <div id="preview-board" role="img" aria-label="Candidate position preview"></div>
+        <p id="preview-error" class="fine" role="alert" hidden></p>
+      </div>
+      <details class="evaluation-notes"><summary>How to read these estimates</summary>
+        <p>Chipiron plays Black, so lower estimates generally favour its side. These are the engine’s current assessments of the reported continuations, not every legal move. A missing move has no reported evaluation; it is not necessarily worse.</p>
+        <p>A finite search can overlook a good reply. An estimate is not a win probability or a guarantee. Rounded scores alone do not fully explain the chosen move. A reported forced or terminal result is labelled separately when available.</p>
+        <p>This panel uses values returned by the released engine. It does not report a principal variation, search depth or the number of explored positions.</p>
+      </details>
+    </details>
+  </section>
   <section class="history" aria-labelledby="history-title"><div class="between"><h3 id="history-title">Move history</h3><span class="fine" id="move-count">0 moves</span></div>
     <table><thead><tr><th scope="col">#</th><th scope="col">White</th><th scope="col">Black</th></tr></thead><tbody id="history"></tbody></table>
     <p id="empty-history" class="fine">Your first move starts the game.</p>

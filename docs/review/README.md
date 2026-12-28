@@ -1,3 +1,40 @@
+# W5 / W6 visual review
+
+W5 captures below use the exact deployed source8c02008 and official engine through
+the public Cloud Run preview, including real desktop and phone touch play.
+
+| Game | W5 desktop | W5 phone |
+| --- | --- | --- |
+| Chess | [Desktop](w5-chess-desktop.png) | [Phone](w5-chess-phone.png) |
+| Checkers | [Desktop](w5-checkers-desktop.png) | [Phone](w5-checkers-phone.png) |
+
+[Cloud Run performance and immutable identity receipt](w5-performance.json).
+
+W6 is local only; it is absent from the exact W5 image. The approved visual
+identity is preserved. Genuine released-engine replies and candidate values were
+captured through local Gunicorn, including touch input on a390px phone. Each
+alternative uses a separate read-only board; both live games remain intact.
+
+| Game | Desktop | Phone |
+| --- | --- | --- |
+| Chess | [W6 desktop](w6-chess-desktop.png) | [W6 phone](w6-chess-phone.png) |
+| Checkers | [W6 desktop](w6-checkers-desktop.png) | [W6 phone](w6-checkers-phone.png) |
+
+[Open the interactive W6 prototype](w6-candidates.html). This is an explicitly
+labelled replay of genuine Recommendation values, with legal resulting positions,
+White perspective and evaluator-specific limitations. It works offline and does
+not change a live game. For the actual local application, use the existing website
+environment to run `python -m gunicorn --config gunicorn.conf.py flaskapp.flask_app:app`,
+then enable **Save candidate evaluations with my next replies** before a move.
+No capture server is left running after review.
+
+Source base8c02008 plus local W6 changes; capture receipts and raw responses in
+`work/w6-review/receipt.json`. Source hashes and bounded off/on measurements:
+[w6-measurements.json](w6-measurements.json). Browser fixtures independently passed
+67 control/race/accessibility/layout checks; screenshots use genuine engine replies.
+
+---
+
 # W2–W4 visual review
 
 The approved cream/green palette, typography and overall layout are preserved.
