@@ -111,6 +111,7 @@ observe:
         assign:
           - seen: false
           - first_seen: 0
+          - route_ready: false
           - preflight_done: false
           - settling_since: 0
           - observations: 0
@@ -241,21 +242,36 @@ observe:
                     next: budget_stop
                   - condition: ${sys.now() > first_seen + 900 and (not billable.fresh or not requests.fresh or not bytes_sent.fresh)}
                     raise: Preview usage metrics are missing or stale
-            - health:
-                call: http.get
-                args:
-                  url: ${plan.url + "/healthz"}
-                  timeout: 30
-            - identity:
-                call: http.get
-                args:
-                  url: ${plan.url + "/version"}
-                  timeout: 30
-                result: version
-            - verify_identity:
-                switch:
-                  - condition: ${version.body.revision != input.candidate_revision or version.body.website_commit != input.website_commit or version.body.engine_version != input.engine_version or version.body.engine_wheel_sha256 != input.engine_wheel_sha256 or version.body.model_id != input.model_id}
-                    raise: Live preview identity differs from the tested candidate
+            - route:
+                try:
+                  steps:
+                    - health:
+                        call: http.get
+                        args:
+                          url: ${plan.url + "/healthz"}
+                          timeout: 30
+                    - identity:
+                        call: http.get
+                        args:
+                          url: ${plan.url + "/version"}
+                          timeout: 30
+                        result: version
+                    - verify_identity:
+                        switch:
+                          - condition: ${version.body.revision != input.candidate_revision or version.body.website_commit != input.website_commit or version.body.engine_version != input.engine_version or version.body.engine_wheel_sha256 != input.engine_wheel_sha256 or version.body.model_id != input.model_id}
+                            raise: Live preview identity differs from the tested candidate
+                    - route_ready:
+                        assign:
+                          - route_ready: true
+                except:
+                  as: route_failure
+                  steps:
+                    - initial_propagation:
+                        switch:
+                          - condition: ${not route_ready and sys.now() < first_seen + 120 and (map.get(route_failure, "code") in [404, 502, 503, 504] or "ConnectionError" in default(map.get(route_failure, "tags"), []) or "TimeoutError" in default(map.get(route_failure, "tags"), []))}
+                            next: short_wait
+                    - failed_route:
+                        raise: ${route_failure}
             - wait:
                 call: sys.sleep
                 args:

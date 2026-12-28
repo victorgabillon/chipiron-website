@@ -151,6 +151,10 @@ service-account key or human session owns the deadline.
 
 The execution accepts only a named candidate/baseline and exact package/model/source
 identity, waits up to 15 minutes for deployment, then checks every five minutes.
+The supervisor and release probe allow up to 120 seconds for a newly routed tag's
+initial edge 404/502/503/504 or network error. This grace ends on the first successful
+health/identity observation; identity mismatches and later health failures still
+fail immediately. No game reply is retried or accepted without validation.
 An absolute expiry is at most 24 hours after arming. Removal uses a fresh service
 read and `etag`, updates only `traffic`, and removes only the owned zero-percent
 `w-preview` entry. Ordinary allocations and other tags are preserved. A foreign

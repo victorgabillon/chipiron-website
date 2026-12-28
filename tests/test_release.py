@@ -355,6 +355,7 @@ def operator(tmp_path, monkeypatch):
         lambda _data: {"execution": "mock-supervisor", "expires_at": 86400},
     )
     monkeypatch.setattr(release, "probe", probe)
+    monkeypatch.setattr(release, "wait_preview_route", lambda *_args: {"ready_ms": 1})
     monkeypatch.setattr(release, "record_release", record)
     monkeypatch.setattr(
         release, "wait_settled", lambda *args, **kwargs: state["settled"].append((args, kwargs))
@@ -643,3 +644,43 @@ def test_preview_evidence_preserves_exact_source_lock_and_wheel_identity(monkeyp
     assert data["lock_sha256"] == hashlib.sha256(lock_bytes).hexdigest()
     assert data["website_wheel_sha256"] == wheel_hash
     assert data["image_id"] == verified["image_id"]
+
+
+@pytest.mark.parametrize("mode", ["transient", "persistent", "forbidden", "wrong_identity"])
+def test_preview_route_startup_wait_is_bounded_and_never_retries_identity(monkeypatch, mode):
+    clock = [0]
+    calls = []
+    expected = release_input()["identity"]
+    monkeypatch.setattr(release.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(
+        release.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds)
+    )
+
+    def opening(url, **_kwargs):
+        calls.append(url)
+        if mode in ("persistent", "forbidden") or (mode == "transient" and len(calls) <= 2):
+            raise release.urllib.error.HTTPError(
+                url, 403 if mode == "forbidden" else 404, "edge", {}, None
+            )
+        payload = (
+            {"status": "ok"}
+            if url.endswith("/healthz")
+            else {**expected, "revision": FOREIGN if mode == "wrong_identity" else CANDIDATE}
+        )
+        return io.BytesIO(json.dumps(payload).encode())
+
+    monkeypatch.setattr(release.urllib.request, "urlopen", opening)
+    if mode == "transient":
+        assert release.wait_preview_route(PREVIEW_URL, expected, CANDIDATE) == {"ready_ms": 10000}
+    elif mode == "persistent":
+        with pytest.raises(ValueError, match="120 seconds"):
+            release.wait_preview_route(PREVIEW_URL, expected, CANDIDATE)
+        assert clock[0] == 120
+    elif mode == "forbidden":
+        with pytest.raises(release.urllib.error.HTTPError):
+            release.wait_preview_route(PREVIEW_URL, expected, CANDIDATE)
+        assert clock[0] == 0
+    else:
+        with pytest.raises(ValueError, match="identity mismatch"):
+            release.wait_preview_route(PREVIEW_URL, expected, CANDIDATE)
+        assert clock[0] == 0

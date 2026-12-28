@@ -132,6 +132,32 @@ def probe(url, identity, name):
     return result
 
 
+def wait_preview_route(url, identity, name):
+    """Cloud Run can report a routed tag before its public edge accepts requests."""
+    require(url.startswith("https://") and url.endswith(".run.app"), "Unexpected preview URL")
+    started = time.monotonic()
+    deadline = started + 120
+    while True:
+        require(time.monotonic() < deadline, "Preview route did not become ready in 120 seconds")
+        try:
+            with urllib.request.urlopen(url + "/healthz", timeout=10) as response:
+                require(json.load(response).get("status") == "ok", "Preview health check failed")
+            with urllib.request.urlopen(url + "/version", timeout=10) as response:
+                actual = json.load(response)
+            require(
+                all(actual.get(key) == identity[key] for key in IDENTITY_KEYS)
+                and actual.get("revision") == name,
+                "Live preview identity mismatch",
+            )
+            return {"ready_ms": round((time.monotonic() - started) * 1000, 2)}
+        except urllib.error.HTTPError as error:
+            if error.code not in (404, 502, 503, 504):
+                raise
+        except urllib.error.URLError, TimeoutError:
+            pass
+        time.sleep(min(5, max(0, deadline - time.monotonic())))
+
+
 def legacy_probe():
     # No claim about the legacy engine: its released package/API is not established.
     with urllib.request.urlopen(PUBLIC_URL, timeout=25) as response:
@@ -409,6 +435,9 @@ def execute(directory, runtime_account):
             require(tag and tag["revisionName"] == name, "Preview revision missing")
             data["preview_url"] = tag["url"]
             verify_preview(data, current)
+            data["route_readiness"] = wait_preview_route(
+                data["preview_url"], data["identity"], name
+            )
             data["probe"] = probe(data["preview_url"], data["identity"], name)
         elif data["operation"] == "promote":
             verify_preview(data, service())
