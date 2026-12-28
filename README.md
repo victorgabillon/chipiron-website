@@ -26,13 +26,16 @@ Syzygy explicitly disabled. No first-move download is needed. A missing or corru
 model fails startup. Checkers uses the released `CheckersTreePieceCount` preset.
 See [model provenance and license](flaskapp/models/prelu_no_bug/MODEL_LICENSE.md).
 
-Each search runs in a fresh process, with a 500-branch stopping threshold, one CPU
-thread, a 12-second CPU limit and a 20-second wall limit. One search per Gunicorn
-instance is admitted; concurrent searches receive 429 and can be retried. Fresh
-processes isolate player/RNG state and make cancellation enforceable, at the cost
-of process/model startup on every reply. The UI shows measured selection time and
-the configured threshold; it makes no claim about an unavailable branch count or
-principal variation. One honest preset replaces the ineffective depth selector.
+One owned engine subprocess per Gunicorn worker keeps imports warm. Every search
+reconstructs the position, model/player and seeded RNG; no player or search tree
+is shared across games. A 500-branch stopping threshold and one CPU thread are
+unchanged. One search is admitted; concurrent requests receive 429. Each job has
+a 20-second wall deadline and a 12-second CPU allowance relative to already-used
+process CPU (whole-second rlimit granularity). Timeout, cancellation, crash or
+invalid IPC kills/reaps the process; the next job starts fresh. The worker recycles
+after 100 searches and exits with its web owner. See [measurements and lifecycle](docs/response-time.md).
+The UI shows measured selection/response times, not an unavailable branch count
+or principal variation.
 
 Chess history is replayed from the initial position and retained for draw rules;
 available threefold and 50-move claims are automatic, including a claim available
@@ -44,10 +47,13 @@ to 16 KiB; clients cannot choose a larger search budget or arbitrary starting st
 
 The responsive board supports click/tap, drag, arrow-key navigation, Enter/Space
 selection, promotion choice, full capture paths, undo, reset and engine retry.
-Late responses cannot overwrite a newer board intent.
+Chess and checkers keep independent sessions while the page stays open, including
+unfinished positions, orientation and search feedback. Late responses stay with
+their originating game and cannot overwrite a newer board intent.
 
 - [Focused validation and lock updates](docs/testing.md)
 - [Container build, activation and rollback proposal](docs/deployment.md)
+- [Educational search evidence proposal and prototype](docs/search-visualization.md)
 - [Asset licenses](docs/assets.md)
 
 `Dockerfile.web` is the explicit production recipe. The historical `Dockerfile`

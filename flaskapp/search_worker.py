@@ -1,14 +1,19 @@
-"""One disposable, CPU-bounded engine process; no shared player or RNG state."""
+"""Persistent imports only: every search constructs fresh player, state and RNG."""
 
 import contextlib
+import ctypes
+import gc
 import json
+import math
+import os
 import random
 import resource
+import signal
 import sys
 import time
 from dataclasses import replace
 
-from flaskapp.games import build_position
+from flaskapp.games import build_position, validate_request
 from flaskapp.identity import MODEL_DIR, build_identity, verify_model
 
 BRANCH_LIMITS = {"chess": 500, "checkers": 500}
@@ -19,10 +24,12 @@ def recommend(game: str, moves: list[str]) -> dict:
     from chipiron.players.player_ids import PlayerConfigTag
     from chipiron.scripts.chipiron_args import ImplementationArgs
 
+    validation_started = time.monotonic()
     build_identity()
     position = build_position(game, moves)
     if position.response()["outcome"]:
         raise ValueError("The game is over.")
+    validation_ms = round((time.monotonic() - validation_started) * 1000, 2)
     setup_started = time.monotonic()
     if game == "chess":
         from chipiron.environments.chess.players.factory.factory import create_chess_player
@@ -87,20 +94,70 @@ def recommend(game: str, moves: list[str]) -> dict:
         "move": name,
         "elapsed_ms": elapsed_ms,
         "setup_ms": setup_ms,
+        "validation_ms": validation_ms,
         "tree_branch_limit": BRANCH_LIMITS[game],
     }
 
 
-def main() -> None:
-    resource.setrlimit(resource.RLIMIT_CPU, (CPU_SECONDS, CPU_SECONDS + 1))
-    request = json.loads(sys.stdin.read(32769))
-    with contextlib.redirect_stdout(sys.stderr):
-        import torch
+def arm_cpu_budget() -> None:
+    """RLIMIT_CPU is cumulative: advance only the soft limit from actual CPU used."""
+    used = resource.getrusage(resource.RUSAGE_SELF)
+    soft = math.ceil(used.ru_utime + used.ru_stime) + CPU_SECONDS
+    _, hard = resource.getrlimit(resource.RLIMIT_CPU)
+    if hard != resource.RLIM_INFINITY and soft > hard:
+        raise RuntimeError("Inherited CPU ceiling cannot admit another complete search")
+    resource.setrlimit(resource.RLIMIT_CPU, (soft, hard))
 
-        torch.set_num_threads(1)
-        torch.set_num_interop_threads(1)
-        result = recommend(request["game"], request["moves"])
-    print(json.dumps(result), flush=True)
+
+def preload() -> None:
+    # Import both games before accepting a job. No player/model instance is cached.
+    import torch
+    from chipiron.environments.checkers.players.wiring import checkers_wiring  # noqa: F401
+    from chipiron.environments.chess.players.factory import factory  # noqa: F401
+    from chipiron.players import player_ids  # noqa: F401
+
+    torch.set_num_threads(1)
+    torch.set_num_interop_threads(1)
+    build_identity()
+
+
+def main() -> None:
+    # Linux Cloud Run: kill an active child if its web owner dies abruptly. Check
+    # the parent again to close the race between process creation and prctl.
+    expected_parent = int(os.environ.get("WEBSITE_WORKER_PARENT", os.getppid()))
+    if sys.platform == "linux":
+        if ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGKILL, 0, 0, 0) != 0:
+            raise OSError(ctypes.get_errno(), "Cannot bind engine process to its owner")
+        if os.getppid() != expected_parent:
+            return
+    signal.signal(signal.SIGXCPU, signal.SIG_DFL)
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    arm_cpu_budget()
+    started = time.monotonic()
+    with contextlib.redirect_stdout(sys.stderr):
+        preload()
+    print(
+        json.dumps({"status": "ready", "imports_ms": (time.monotonic() - started) * 1000}),
+        flush=True,
+    )
+    for _ in range(100):
+        frame = sys.stdin.buffer.readline(32769)
+        if not frame:
+            return  # Parent closed its input: no orphan idle engine.
+        if len(frame) > 32768 or not frame.endswith(b"\n"):
+            raise ValueError("Unbounded engine input")
+        game, moves = validate_request(json.loads(frame))
+        arm_cpu_budget()
+        started = time.monotonic()
+        cpu_started = time.process_time()
+        with contextlib.redirect_stdout(sys.stderr):
+            result = recommend(game, moves)
+            # Player/search graphs may contain cycles; retain imports, not trees.
+            gc.collect()
+        result["worker_ms"] = round((time.monotonic() - started) * 1000, 2)
+        result["cpu_ms"] = round((time.process_time() - cpu_started) * 1000, 2)
+        result["worker_peak_rss_bytes"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+        print(json.dumps(result), flush=True)
 
 
 if __name__ == "__main__":

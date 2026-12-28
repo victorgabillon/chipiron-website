@@ -1,8 +1,8 @@
 {% extends "layout.html" %}
 {% block head %}<script defer src="{{ url_for('static', filename='scripts.js') }}"></script>{% endblock %}
 {% block content %}
-<section class="intro"><div><p class="eyebrow">ONE ENGINE. DIFFERENT GAMES.</p><h1>One engine, two boards.</h1><p class="subtitle">Make your move. See what the engine searched.</p></div>
-<div class="game-switch" role="group" aria-label="Choose a game"><button type="button" data-game="chess" aria-pressed="true">♞ Chess</button><button type="button" data-game="checkers" aria-pressed="false">◉ Checkers</button></div></section>
+<section class="intro"><div><p class="eyebrow">ONE ENGINE. DIFFERENT GAMES.</p><h1>One engine, two boards.</h1><p class="subtitle">Try one research engine across two different games.</p></div>
+<div class="game-switch" role="group" aria-label="Choose a game; each game keeps its own session"><button type="button" data-game="chess" aria-pressed="true">♞ Chess</button><button type="button" data-game="checkers" aria-pressed="false">◉ Checkers</button></div></section>
 <div class="layout">
 <div class="game-feedback">
   <div class="turn-row"><span class="eyebrow" id="mode-label">CHESS</span><span id="thinking" hidden>Searching…</span></div>
@@ -14,15 +14,16 @@
   <div class="player"><span class="pip dark" aria-hidden="true"></span><strong>Chipiron · Black</strong><span class="player-detail" id="engine-label">Neural evaluator</span></div>
   <div id="board" role="group" aria-label="Game board" aria-busy="true"></div>
   <div class="player lower"><span class="pip light" aria-hidden="true"></span><strong>You · White</strong><button type="button" class="text-button" id="flip">⇅ Flip board</button></div>
+  <p id="last-move" class="last-move" hidden></p>
   <div class="controls"><button type="button" id="undo" disabled>↶ Undo</button><button type="button" id="reset">New game</button><button type="button" id="retry" class="primary" hidden>Retry engine move</button></div>
-  <p class="board-help">Click or drag a piece. Arrow keys move focus; Enter selects. Legal destinations are marked.</p>
+  <p class="board-help">Click or drag a piece. Arrow keys move focus; Enter selects. Each game keeps its place while this page stays open.</p>
   <noscript><p>This board needs JavaScript to display the server’s legal moves.</p></noscript>
 </section>
 <aside>
   <section class="inspector" aria-labelledby="search-title"><div class="between"><h3 id="search-title">Last engine move</h3><span class="tag" id="search-state">Awaiting a move</span></div>
     <dl class="metrics"><div><dt>Search time</dt><dd id="elapsed">—</dd></div><div><dt>Engine response</dt><dd id="response-time">—</dd></div></dl>
     <details id="search-explanation"><summary>What do these times mean?</summary>
-      <p class="fine" id="search-detail">Search time measures move selection. Engine response also includes starting the worker, loading the engine and returning its result. It excludes browser network time.</p>
+      <p class="fine" id="search-detail">Search time measures move selection. Engine response also includes preparing the position, setting up the player and returning its result. It excludes browser network time.</p>
       <p class="fine">Branch limit: <span id="limit">500</span>. This is a stopping threshold, not a count of completed work. This adapter does not report explored branches or a principal variation.</p>
       <a class="guide-link" href="https://algorhino-anemone.readthedocs.io/en/latest/docs/concepts.html">How Anemone searches ↗</a>
     </details>

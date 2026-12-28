@@ -156,11 +156,25 @@ try {
   await wait("document.getElementById('status').textContent==='Chipiron is thinking.'", "thinking state");
   await click('[data-game="chess"]');
   await wait("document.getElementById('status').textContent==='Chipiron is thinking.' && document.getElementById('move-count').textContent==='1 half-moves'", "selected game preserves an in-flight reply");
-  await wait("document.getElementById('move-count').textContent==='2 half-moves'", "legal fixture reply and history");
+  await click('[data-game="checkers"]');
+  await wait("document.querySelectorAll('.disc').length===24 && document.getElementById('board').getAttribute('aria-busy')==='false'", "switch loads an independent checkers session");
+  await new Promise((r => setTimeout(r, 1100)));
+  if (!await evaluate("document.getElementById('move-count').textContent==='0 half-moves' && document.querySelectorAll('.disc').length===24 && document.getElementById('elapsed').textContent==='—'")) throw Error("Background chess reply changed checkers");
+  checks.push("background chess reply cannot overwrite the visible checkers session");
+  await click('[data-game="chess"]');
+  await wait("document.getElementById('move-count').textContent==='2 half-moves'", "background chess reply and history are restored");
   const chessHistory = await evaluate("document.getElementById('history').textContent");
   await click('[data-game="chess"]');
   if (await evaluate("document.getElementById('history').textContent") !== chessHistory) throw Error("Selected chess reset history");
   checks.push("selected chess preserves completed history");
+  await click('#flip');
+  await click('[data-square="g1"]');
+  await click('[data-game="checkers"]');
+  await click('[data-game="chess"]');
+  if (!await evaluate("document.querySelector('#board button').dataset.square==='h1' && document.querySelector('[data-square=\"g1\"]').classList.contains('selected')") || await evaluate("document.getElementById('history').textContent") !== chessHistory) throw Error("Game switch lost chess history, selection or orientation");
+  checks.push("switch preserves independent chess history, selection, orientation and measured timing");
+  await click('[data-square="g1"]');
+  await click('#flip');
   await wait("document.getElementById('elapsed').textContent==='0.000 s' && document.getElementById('response-time').textContent==='0.80 s' && !document.getElementById('search-explanation').open && document.getElementById('limit').closest('details').id==='search-explanation'", "measured times stay visible and technical limits start collapsed");
   await click('#search-explanation summary');
   await wait("document.getElementById('search-explanation').open && document.getElementById('search-detail').textContent.includes('excludes browser network time')", "timing explanation expands");
@@ -204,10 +218,17 @@ try {
     checks.push(label);
   };
   await mobileFeedback("mobile turn feedback is visible above the board");
+  const mobileBoardTop = await evaluate("document.getElementById('board').getBoundingClientRect().top");
+  if (mobileBoardTop > 370) throw Error(`Mobile board starts too low: ${mobileBoardTop}`);
+  checks.push(`390px mobile board starts at ${Math.round(mobileBoardTop)}px`);
   await evaluate(`window.originalFetch=window.fetch; window.failOnce=true; window.fetch=(url,options)=>{if(url==='/api/move' && window.failOnce){window.failOnce=false;return Promise.resolve(new Response(JSON.stringify({error:'Fixture busy; retry.'}),{status:429}));}return window.originalFetch(url,options);}`);
   await move("e2", "e4");
   await wait("!document.getElementById('error').hidden && !document.getElementById('retry').hidden", "busy response exposes retry");
   await mobileFeedback("mobile error feedback stays above the board");
+  await click('[data-game="checkers"]');
+  if (!await evaluate("document.getElementById('error').hidden")) throw Error("Chess error leaked into checkers");
+  await click('[data-game="chess"]');
+  await wait("!document.getElementById('error').hidden && !document.getElementById('retry').hidden && document.getElementById('move-count').textContent==='1 half-moves'", "switch preserves per-game error, retry and pending engine position");
   if (!await evaluate("!!document.getElementById('error').closest('.game-feedback') && document.getElementById('error').getBoundingClientRect().height>0")) throw Error("Mobile error is hidden or detached from feedback");
   await click("#retry");
   await wait("document.getElementById('status').textContent==='Chipiron is thinking.' && !document.getElementById('thinking').hidden", "retry thinking feedback");
@@ -234,7 +255,12 @@ try {
   await click('[data-game="checkers"]');
   if (await evaluate("document.getElementById('history').textContent") !== checkersHistory) throw Error("Selected checkers reset history");
   checks.push("selected checkers preserves completed history");
-  await wait("document.querySelectorAll('#board .last').length===2", "last checkers step is highlighted");
+  await click('[data-game="chess"]');
+  await wait("document.getElementById('status').textContent.startsWith('Game over') && document.querySelectorAll('.piece').length>0", "switch restores unfinished or terminal chess without resetting it");
+  await click('[data-game="checkers"]');
+  if (await evaluate("document.getElementById('history').textContent") !== checkersHistory) throw Error("Chess switch reset checkers history");
+  checks.push("independent checkers history is restored after visiting chess");
+  await wait("document.querySelectorAll('#board .last').length===2 && document.querySelectorAll('#board .last-to').length===1 && !document.getElementById('last-move').hidden && document.querySelector('#board .last-to').getAttribute('aria-label').includes('last move destination')", "last checkers step has a clear destination, path label and accessible description");
   await click('#flip');
   await wait("document.querySelectorAll('#board .last').length===2", "last checkers step survives board flip");
   await click('#flip');
@@ -248,11 +274,18 @@ try {
   await click('[data-square="g7"]');
   await wait("window.sentMove===window.scenario.move && document.getElementById('status').textContent.startsWith('Game over')", "full multi-jump and terminal display");
   await wait("JSON.stringify([...document.querySelectorAll('#board .last')].map(b=>b.dataset.square).sort())===JSON.stringify(['c3','e5','g7'])", "complete checkers multi-jump path is highlighted");
+  await wait("[...document.querySelectorAll('#board .last-step')].map(e=>e.textContent).sort().join('')==='123' && document.getElementById('last-move').textContent==='Last move: c3 → e5 → g7'", "multi-jump steps are numbered and the complete path is readable");
+  await click('[data-game="chess"]');
   await click('[data-game="checkers"]');
   await wait("document.querySelectorAll('#board .last').length===3 && document.getElementById('status').textContent.startsWith('Game over')", "selected game preserves terminal position");
   await evaluate("window.fetch=window.originalFetch");
   await click('[data-game="chess"]');
-  await wait("document.getElementById('board').getAttribute('aria-busy')==='false'", "switch restores fresh chess");
+  await wait("document.getElementById('board').getAttribute('aria-busy')==='false'", "switch restores the independent chess session");
+  await click('#reset');
+  await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", "new game resets only the active chess session");
+  await click('[data-game="checkers"]');
+  await wait("document.getElementById('last-move').textContent==='Last move: c3 → e5 → g7'", "chess reset preserves the checkers session");
+  await click('[data-game="chess"]');
   for (const [width, name] of [ [ 1100, "desktop" ], [ 320, "mobile" ] ]) {
     await send("Emulation.setDeviceMetricsOverride", {
       width: width,
