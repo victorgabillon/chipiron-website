@@ -4,6 +4,7 @@ import contextlib
 import ctypes
 import gc
 import json
+import logging
 import math
 import os
 import random
@@ -13,6 +14,7 @@ import sys
 import time
 from dataclasses import replace
 
+from flaskapp.evidence import recommendation_evidence
 from flaskapp.games import build_position, validate_request
 from flaskapp.identity import MODEL_DIR, build_identity, verify_model
 
@@ -20,7 +22,7 @@ BRANCH_LIMITS = {"chess": 500, "checkers": 500}
 CPU_SECONDS = 12
 
 
-def recommend(game: str, moves: list[str]) -> dict:
+def recommend(game: str, moves: list[str], *, include_evidence: bool = False) -> dict:
     from chipiron.players.player_ids import PlayerConfigTag
     from chipiron.scripts.chipiron_args import ImplementationArgs
 
@@ -88,15 +90,26 @@ def recommend(game: str, moves: list[str]) -> dict:
     recommendation = player.select_move(state_snapshot=position.snapshot(), seed=0)
     elapsed_ms = round((time.monotonic() - started) * 1000, 2)
     name = recommendation.recommended_name
-    if name not in {move["name"] for move in position.legal()}:
+    legal = position.legal()
+    if name not in {move["name"] for move in legal}:
         raise RuntimeError("Engine returned a move outside the legal set.")
-    return {
+    result = {
         "move": name,
         "elapsed_ms": elapsed_ms,
         "setup_ms": setup_ms,
         "validation_ms": validation_ms,
         "tree_branch_limit": BRANCH_LIMITS[game],
     }
+    if include_evidence:
+        try:
+            evidence = recommendation_evidence(recommendation, game, moves, legal)
+            if evidence is not None:
+                result["evidence"] = evidence
+        except Exception:
+            # Optional presentation must never invalidate a legal engine reply.
+            # Do not expose engine objects, internal paths or exception contents.
+            logging.getLogger(__name__).warning("Optional recommendation evidence omitted")
+    return result
 
 
 def arm_cpu_budget() -> None:
@@ -146,12 +159,20 @@ def main() -> None:
             return  # Parent closed its input: no orphan idle engine.
         if len(frame) > 32768 or not frame.endswith(b"\n"):
             raise ValueError("Unbounded engine input")
-        game, moves = validate_request(json.loads(frame))
+        data = json.loads(frame)
+        include_evidence = data.pop("include_evidence", False)
+        if not isinstance(include_evidence, bool):
+            raise ValueError("Invalid evidence option")
+        game, moves = validate_request(data)
         arm_cpu_budget()
         started = time.monotonic()
         cpu_started = time.process_time()
         with contextlib.redirect_stdout(sys.stderr):
-            result = recommend(game, moves)
+            result = (
+                recommend(game, moves, include_evidence=True)
+                if include_evidence
+                else recommend(game, moves)
+            )
             # Player/search graphs may contain cycles; retain imports, not trees.
             gc.collect()
         result["worker_ms"] = round((time.monotonic() - started) * 1000, 2)

@@ -7,7 +7,7 @@ python -m scripts.check_dependencies
 ruff check --no-fix .
 ruff format --check .
 git diff --check
-timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py
+timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py
 timeout 65 node tests/browser-smoke.mjs
 ```
 
@@ -18,7 +18,9 @@ checkers coordinates, mandatory complete captures, crowning, exhaustion/no moves
 request limits, model damage, concurrency refusal, persistent process reuse/recycling,
 killed/reaped timeout/cancelled/crashed children, web-owner death and cumulative CPU
 allowances. The ordinary CI recipe qualifies the changed production command and
-installed wheel without source imports.
+installed wheel without source imports. The installed and container checks opt in
+to actual released candidate values on their existing searches. Public production
+monitoring keeps the default request compatible with the accepted W5 API.
 No scientific training or broad upstream suite runs.
 
 The container-runner regression uses a fake Docker executable to interrupt the
@@ -124,7 +126,7 @@ large image archive so an operator can review it without downloading the image.
 The publisher must repeat archive verification before loading/pushing those bytes.
 
 See [response-time analysis](response-time.md) for the distinction between
-selection and full engine response, and the deferred persistent-worker option.
+selection and full engine response, and the persistent import-worker lifecycle.
 
 The preview-supervisor regressions cover the durable workflow contract. Actual
 Workflows compilation, service-scoped IAM, observation and guarded tag retirement

@@ -7,7 +7,7 @@
 <div class="game-feedback">
   <div class="turn-row"><span class="eyebrow" id="mode-label">CHESS</span><span id="thinking" hidden>Searching…</span></div>
   <h2 id="status" role="status" aria-live="polite">Preparing the board…</h2>
-  <p id="message" class="story">You play White. Chipiron plays Black.</p>
+  <p id="message" class="story" aria-live="polite">You play White. Chipiron plays Black.</p>
   <p id="error" role="alert" hidden></p>
 </div>
 <section class="board-panel" aria-label="Game board">
@@ -26,6 +26,34 @@
       <p class="fine" id="search-detail">Search time measures move selection. Engine response also includes preparing the position, setting up the player and returning its result. It excludes browser network time.</p>
       <p class="fine">Branch limit: <span id="limit">500</span>. This is a stopping threshold, not a count of completed work. This adapter does not report explored branches or a principal variation.</p>
       <a class="guide-link" href="https://algorhino-anemone.readthedocs.io/en/latest/docs/concepts.html">How Anemone searches ↗</a>
+    </details>
+  </section>
+  <section class="education" aria-labelledby="education-title">
+    <div class="between"><h3 id="education-title">Explore the engine’s ideas</h3><span class="tag">Optional</span></div>
+    <label class="evidence-opt-in"><input type="checkbox" id="include-evidence"> <span>Show the engine’s estimates with its next replies</span></label>
+    <p class="fine" id="evidence-hint">Turn this on before your next move. It uses the completed search; exploring a move never starts another one.</p>
+    <details id="candidate-panel" hidden>
+      <summary>What else did Chipiron consider?</summary>
+      <p class="fine" id="candidate-context"></p>
+      <p class="evaluation-key"><strong>White’s perspective</strong><span>Positive favours White · negative favours Black</span></p>
+      <p class="fine" id="evaluation-scale"></p>
+      <p class="fine" id="root-evaluation" hidden></p>
+      <div class="candidate-heading"><span>Evaluated move</span><span>Estimate</span></div>
+      <div id="candidate-list" role="group" aria-label="Evaluated candidate moves"></div>
+      <button type="button" class="text-button" id="show-candidates" hidden>Show more evaluated moves</button>
+      <p class="fine" id="candidate-coverage"></p>
+      <div id="candidate-preview" hidden>
+        <div class="between"><h4 id="preview-title">Position preview</h4><span class="tag">Your game is unchanged</span></div>
+        <p id="preview-status" class="fine" role="status" aria-live="polite"></p>
+        <div id="preview-board" role="img" aria-label="Candidate position preview"></div>
+        <p id="preview-error" class="fine" role="alert" hidden></p>
+      </div>
+      <details class="evaluation-notes"><summary>How to read these estimates</summary>
+        <p>Chipiron plays Black, so lower estimates generally favour its side. These are the engine’s current assessments of the reported continuations, not every legal move. A missing move has no reported evaluation; it is not necessarily worse.</p>
+        <p>An estimate is an informed guess: the search checks only some continuations and can miss a good reply. It is not a win probability or a guarantee. All numbers use White’s perspective, even when Black is choosing: positive favours White and negative favours Black.</p>
+        <p>Each ordinary score is labelled “estimate”. A “game-ending result” comes from a finished position; a “proven continuation” means the engine reports a forced outcome within the game rules. These labels use the engine’s evidence, not the size of the number. Rounded scores alone do not fully explain the chosen move.</p>
+        <p>This panel uses values returned by the released engine. It does not report a principal variation, search depth or the number of explored positions.</p>
+      </details>
     </details>
   </section>
   <section class="history" aria-labelledby="history-title"><div class="between"><h3 id="history-title">Move history</h3><span class="fine" id="move-count">0 moves</span></div>

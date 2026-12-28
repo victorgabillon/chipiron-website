@@ -131,7 +131,8 @@ try {
       }
       await new Promise((r => setTimeout(r, 50)));
     }
-    throw Error(`Timed out: ${label}`);
+    const state = await evaluate("({active:document.activeElement?.outerHTML?.slice(0,250),panel:document.getElementById('candidate-panel')?.open,preview:document.getElementById('preview-status')?.textContent,error:document.getElementById('preview-error')?.textContent,gameError:document.getElementById('error')?.textContent})");
+    throw Error(`Timed out: ${label}; ${JSON.stringify(state)}`);
   };
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
   const move = async (from, to) => {
@@ -148,12 +149,21 @@ try {
     url: `http://127.0.0.1:${port}/`
   });
   await wait("document.querySelectorAll('[data-square]').length===64 && document.getElementById('board').getAttribute('aria-busy')==='false'", "initial board and local assets");
+  await evaluate(`window.gameplayRequests=[]; window.initialFetch=window.fetch; window.fetch=(url,options)=>{if(url==='/api/move')window.gameplayRequests.push(JSON.parse(options.body));return window.initialFetch(url,options);}`);
   await click('[data-square="e2"]');
   await wait("document.querySelector('[data-square=\"e4\"]').classList.contains('destination')", "legal destinations");
   await click('[data-game="chess"]');
   await wait("document.querySelector('[data-square=\"e4\"]').classList.contains('destination')", "selected game preserves the selected piece");
+  await evaluate("window.actualNow=performance.now.bind(performance);window.waitingOffset=0;performance.now=()=>window.actualNow()+window.waitingOffset;window.actualInterval=window.setInterval;window.setInterval=(callback,delay)=>{window.thinkingTick=callback;return window.actualInterval(callback,delay);}");
   await click('[data-square="e4"]');
   await wait("document.getElementById('status').textContent==='Chipiron is thinking.'", "thinking state");
+  const waitingBoard = await evaluate("document.getElementById('board').innerHTML");
+  await evaluate("window.waitingOffset=13000;window.thinkingTick()");
+  if (!await evaluate("document.getElementById('thinking').textContent==='Waiting 13 s' && document.getElementById('message').textContent.includes('around 15 seconds') && document.getElementById('message').textContent.includes('Undo')")) throw Error('Slow first reply lacks truthful waiting feedback');
+  if (await evaluate("document.getElementById('board').innerHTML") !== waitingBoard) throw Error('Waiting feedback rebuilt the game board');
+  checks.push('slow first reply shows measured waiting and startup explanation without fake progress or board mutation');
+  await evaluate("window.waitingOffset=0;performance.now=window.actualNow;window.setInterval=window.actualInterval");
+
   await click('[data-game="chess"]');
   await wait("document.getElementById('status').textContent==='Chipiron is thinking.' && document.getElementById('move-count').textContent==='1 half-moves'", "selected game preserves an in-flight reply");
   await click('[data-game="checkers"]');
@@ -161,6 +171,9 @@ try {
   await new Promise((r => setTimeout(r, 1100)));
   if (!await evaluate("document.getElementById('move-count').textContent==='0 half-moves' && document.querySelectorAll('.disc').length===24 && document.getElementById('elapsed').textContent==='—'")) throw Error("Background chess reply changed checkers");
   checks.push("background chess reply cannot overwrite the visible checkers session");
+  if (!await evaluate("document.getElementById('thinking').hidden && !document.getElementById('message').textContent.includes('15 seconds')")) throw Error('Waiting feedback leaked into the other game');
+  checks.push('waiting feedback is session-specific and disappears after completion');
+
   await click('[data-game="chess"]');
   await wait("document.getElementById('move-count').textContent==='2 half-moves'", "background chess reply and history are restored");
   const chessHistory = await evaluate("document.getElementById('history').textContent");
@@ -286,6 +299,72 @@ try {
   await click('[data-game="checkers"]');
   await wait("document.getElementById('last-move').textContent==='Last move: c3 → e5 → g7'", "chess reset preserves the checkers session");
   await click('[data-game="chess"]');
+  if (!await evaluate("window.gameplayRequests.length>0 && window.gameplayRequests.every(r=>!('include_evidence' in r)) && !document.getElementById('include-evidence').checked")) throw Error("Default gameplay opted into educational data");
+  checks.push("candidate evidence is off by default and absent from ordinary move requests");
+  await evaluate(`window.educationRequests=[]; window.educationFetch=window.fetch; window.fetch=async(url,options)=>{
+    const body=options?.body ? JSON.parse(options.body) : null;
+    if(url==='/api/move'){
+      window.educationRequests.push(body);
+      const response=await window.educationFetch(url,options);const data=await response.json();
+      if(body.include_evidence){
+        const source=await window.educationFetch('/api/position',{...options,body:JSON.stringify({game:body.game,moves:body.moves})}).then(r=>r.json());
+        window.candidateFixture=source.legal_moves.slice(0,7);
+        data.search.evidence={schema_version:1,source:'released_recommendation',game:body.game,moves:body.moves,perspective:'white',scale:'neural_estimate',root_value:{score:0.123,certainty:'estimate'},candidates:window.candidateFixture.map((m,i)=>({move:m.name,label:m.label,value:i===1?{score:-1,certainty:'forced',exact:{outcome:'win',winner:'black'}}:i===2?{score:0,certainty:'terminal',exact:{outcome:'draw'}}:{score:0.1+i/100,certainty:'estimate'},selected:m.name===data.moves.at(-1)})),truncated:true,serialization_ms:0.01};
+      }
+      return new Response(JSON.stringify(data));
+    }
+    if(url==='/api/position' && body.moves.length===2 && window.candidateFixture){
+      window.previewRequests=(window.previewRequests||0)+1;
+      if(body.moves.at(-1)===window.previewFailMove)return new Response(JSON.stringify({error:'Labelled preview failure fixture'}),{status:500});
+      const response=await window.educationFetch(url,options);
+      if(body.moves.at(-1)===window.previewDelayMove){const data=await response.text();await new Promise(r=>setTimeout(r,350));return new Response(data);}
+      return response;
+    }
+    return window.educationFetch(url,options);
+  };`);
+  await click('#include-evidence');
+  await move('e2','e4');
+  await wait("document.getElementById('move-count').textContent==='2 half-moves' && !document.getElementById('candidate-panel').hidden", "opt-in completed reply exposes labelled candidate evidence fixture");
+  if (!await evaluate("window.educationRequests.length===1 && window.educationRequests[0].include_evidence===true")) throw Error("Opt-in flag was not sent exactly once with the move");
+  await click('#candidate-panel summary');
+  await wait("document.querySelectorAll('.candidate-row').length===5 && !document.getElementById('show-candidates').hidden && document.getElementById('evaluation-scale').textContent.includes('neither pawns nor percentages')", "candidate rows are bounded and neural score scale is explained");
+  if (!await evaluate("document.querySelectorAll('.candidate-value')[0].textContent.includes('estimate') && document.querySelectorAll('.candidate-value')[1].textContent.includes('proven continuation') && document.querySelectorAll('.candidate-value')[2].textContent.includes('game-ending result') && document.querySelector('.evaluation-notes').textContent.includes('informed guess')")) throw Error('Estimates and proven outcomes are not clearly distinguished');
+  checks.push('beginner explanation and evidence certainty distinguish estimates from reported proven outcomes');
+  await click('#show-candidates');
+  if (!await evaluate("document.querySelectorAll('.candidate-row').length===7 && document.getElementById('candidate-coverage').textContent.includes('shortened')")) throw Error("Candidate expansion lost truncation explanation");
+  const educationHistory = await evaluate("document.getElementById('history').textContent");
+  await evaluate("document.querySelector('.candidate-row').focus()");
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+  await wait("document.querySelectorAll('#preview-board [data-preview-square]').length===64 && document.activeElement.dataset.candidate===window.candidateFixture[0].name", "keyboard candidate opens a separate read-only board and keeps focus");
+  if (await evaluate("document.getElementById('history').textContent") !== educationHistory || !await evaluate("window.educationRequests.length===1 && document.getElementById('move-count').textContent==='2 half-moves'")) throw Error("Candidate inspection mutated the game or launched a search");
+  checks.push("candidate inspection uses position rendering only, preserves history and launches no search");
+  await evaluate("window.previewFailMove=window.candidateFixture[1].name;document.querySelectorAll('.candidate-row')[1].click()");
+  await wait("!document.getElementById('preview-error').hidden && document.getElementById('error').hidden && document.getElementById('status').textContent==='Your move.'", "candidate preview errors are localized and leave gameplay ready");
+  await evaluate("window.previewFailMove=null;window.previewDelayMove=window.candidateFixture[0].name;document.querySelectorAll('.candidate-row')[0].click();document.querySelectorAll('.candidate-row')[2].click()");
+  await wait("document.querySelector('.candidate-row[aria-pressed=true]').dataset.candidate===window.candidateFixture[2].name && document.querySelectorAll('#preview-board [data-preview-square]').length===64", "new candidate replaces a stale position request");
+  await new Promise(r=>setTimeout(r,400));
+  if (!await evaluate("document.getElementById('preview-title').textContent==='After '+window.candidateFixture[2].label")) throw Error("Delayed candidate replaced the newer preview");
+  checks.push("stale candidate replies are ignored");
+  await click('[data-game="checkers"]');
+  if (!await evaluate("!document.getElementById('include-evidence').checked && document.getElementById('candidate-panel').hidden")) throw Error("Educational option or evidence leaked across games");
+  await click('[data-game="chess"]');
+  await wait("document.getElementById('include-evidence').checked && !document.getElementById('candidate-panel').hidden && document.querySelectorAll('#preview-board [data-preview-square]').length===64", "switch restores the correct game’s optional evidence and preview");
+  await click('#undo');
+  await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('candidate-panel').hidden && document.getElementById('board').getAttribute('aria-busy')==='false'", "undo clears obsolete candidate evidence");
+  await move('e2','e4');
+  await wait("!document.getElementById('candidate-panel').hidden && document.getElementById('move-count').textContent==='2 half-moves'", "new reply supplies fresh candidate evidence");
+  await evaluate("document.querySelector('.candidate-row').click()");
+  await click('#reset');
+  await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('candidate-panel').hidden && document.getElementById('board').getAttribute('aria-busy')==='false'", "reset cancels candidate inspection and clears evidence");
+  await new Promise(r=>setTimeout(r,400));
+  if (!await evaluate("document.getElementById('candidate-panel').hidden && document.getElementById('preview-board').children.length===0")) throw Error("Stale preview survived reset");
+  await evaluate("window.fetch=window.educationFetch");
+  await move('e2','e4');
+  await wait("document.getElementById('move-count').textContent==='2 half-moves' && document.getElementById('candidate-panel').hidden", "missing optional evidence gracefully preserves a legal engine reply");
+  await click('#include-evidence');
+  await click('#reset');
+  await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", "candidate fixture cleanup restores ordinary play");
   for (const [width, name] of [ [ 1100, "desktop" ], [ 320, "mobile" ] ]) {
     await send("Emulation.setDeviceMetricsOverride", {
       width: width,
@@ -312,7 +391,7 @@ try {
   if (errors.length) throw Error(JSON.stringify(errors));
   const receipt = {
     status: "passed",
-    engine: "delayed legal-reply fixture; engine routes are tested separately",
+    engine: "delayed legal-reply fixture; candidate values are labelled presentation fixtures, not real search evidence; engine routes are tested separately",
     checks: checks
   };
   fs.writeFileSync(path.join(output, "browser-receipt.json"), JSON.stringify(receipt, null, 2) + "\n");

@@ -1,0 +1,38 @@
+{
+  "status": "passed",
+  "mode": "local current W6 source, official released engine/model, unconstrained host timing; matched pairs not Cloud Run qualification",
+  "identity": {
+    "website_commit": "development",
+    "engine_version": "0.3.0",
+    "engine_release": "https://github.com/victorgabillon/chipiron/releases/tag/v0.3.0",
+    "engine_wheel_sha256": "ece7c27059481ccc686c0ed1d28436a36c3108b379b59f66519cf677ed9d2301",
+    "revision": "local",
+    "model_id": "VictorGabillon/chipiron/prelu_no_bug@aca176fab32ff2d2e560b68b9bba07687ba08618",
+    "tablebases": "disabled; no Syzygy files packaged",
+    "backend": "Linux CPU; Python chess boards"
+  },
+  "wall_seconds": 7.938938259991119,
+  "off_wall_ms": {
+    "n": 8,
+    "median": 296.74249999999995,
+    "p95": 368.758
+  },
+  "on_wall_ms": {
+    "n": 9,
+    "median": 289.666,
+    "p95": 381.878
+  },
+  "serialization_ms": {
+    "n": 9,
+    "median": 0.085,
+    "p95": 0.12
+  },
+  "max_evidence_bytes": 3716,
+  "same_moves": true,
+  "source_sha256": {
+    "flaskapp/evidence.py": "ce28387fc803b6e06aa71c94ac863d51e0dbf6915ca6a0d01346355e8154e140",
+    "flaskapp/search.py": "71c7f148ab8c08407bd6b39ee4de9abe1ddc3a43aa323e7df02cc3fcd26e958e",
+    "flaskapp/search_worker.py": "071dd094dd6f087c6eed70d5a1b958b1c0405cbd9307a2a0249c1417790becaa",
+    "flaskapp/flask_app.py": "e3adf54b43d00657953274df684338f54644a1a2ec97910ef2e8283e6cfd2a3d"
+  }
+}

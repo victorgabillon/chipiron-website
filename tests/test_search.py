@@ -27,7 +27,7 @@ for line in sys.stdin:
     elif request['moves']==['malformed']:
         print('[]',flush=True)
         continue
-    print(json.dumps({'move':'e7e5'}),flush=True)
+    print(json.dumps({'move':'e7e5','evidence_requested':request.get('include_evidence',False)}),flush=True)
 """
 
 
@@ -66,6 +66,17 @@ def test_import_process_is_reused_and_recycled(owner, monkeypatch):
     for _ in range(3):
         assert worker.search("chess", ["e2e4"])["move"] == "e7e5"
     assert len(children) == 2 and children[0].poll() is not None
+
+
+def test_optional_evidence_uses_same_owned_worker_without_changing_default_frame(owner):
+    worker, children, _ = owner
+    assert worker.search("chess", ["e2e4"])["evidence_requested"] is False
+    assert worker.search("chess", ["e2e4"], include_evidence=True)["evidence_requested"] is True
+    assert worker.search("chess", ["e2e4"])["evidence_requested"] is False
+    assert len(children) == 1
+    with pytest.raises(ValueError, match="boolean"):
+        worker.search("chess", ["e2e4"], include_evidence="true")
+    assert len(children) == 1
 
 
 def test_concurrent_refusal_and_expired_child_is_killed_and_reaped(owner, monkeypatch):

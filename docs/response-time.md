@@ -2,9 +2,45 @@
 
 The W2 implementation retains **imports and process ownership**, while rebuilding
 the game position, model/player and seeded RNG on every request. It meets the
-warm-response goal in the controlled local comparison below. A new Cloud Run
-qualification is still needed before claiming the public preview’s 6–8 second
-responses have been fixed in deployment. The existing preview is unchanged.
+warm-response goal in the controlled local comparison and the W5 Cloud Run
+qualification below. Cold imports remain substantially slower than warm replies.
+
+## W5 Cloud Run qualification
+
+[Actual remote samples and immutable identities](review/w5-performance.json).
+Exact tested main image from CI52361498331, source8c02008, was published without
+rebuilding and deployed as chipiron-w-52361498331-52377564825-1. CPU1, memory768MiB,
+min0/max2 instances, request billing, no startup CPU boost and the same released
+engine/model, seed0 and500-branch budget were preserved. All130 requests selected
+the same legal moves as the controlled W2 positions, alternating both games.
+
+| Observation | Samples | Median | Sample p95 | Range |
+| --- | ---: | ---: | ---: | ---: |
+| Warm client HTTP | 128 | **1,060ms** | **1,338ms** | 852–1,817ms |
+| Warm engine-owner response | 128 | 957ms | 1,247ms | 753–1,713ms |
+| Fresh-engine HTTP during lifespan | 2 | 9,613ms | 12,720ms | 6,507–12,720ms |
+
+Initial release probe paid11,646ms HTTP /9,501ms imports. Managed container startup
+was separately measured at1,472ms; do not add these measurements into an invented
+end-to-end scale-from-zero distribution. Fresh-engine events appeared at requests97
+and98 during the130-request observation, consistent with the100-job recycle and
+another instance starting. Public timing does not expose process IDs or exact
+instance assignment. Subsequent requests resumed warm replies. A larger controlled
+cold-start distribution would require more deliberate restarts; none were forced.
+
+Engine process high-water RSS reached339MiB. Managed sampled container utilization
+rose to53.2% of768MiB (about409MiB); samples are not a continuous peak guarantee.
+No ERROR records or illegal/nondeterministic replies were observed. Simultaneous
+requests returned200/429 during release and200/200 after scaling, followed by a
+healthy identity readback. The exact image's CI lifecycle evidence covers forced
+crash, timeout, cancellation, abrupt web-owner death and cumulative CPU allowances;
+those faults were not injected through the public service. Real desktop/mobile
+captures additionally preserved both independent game sessions.
+
+The typical warm goal below1.5s is met; sub-second client HTTP is not consistently
+met. Persistent model/player reuse is unnecessary for that goal and remains
+unimplemented. New users can still encounter6–13s engine startup/recycle responses.
+This preserves scale-to-zero cost rather than introducing permanent warm instances.
 
 ## Controlled W2 comparison
 
@@ -55,6 +91,34 @@ that cumulative process CPU is not incorrectly capped at the original 12 seconds
 A real forced process death was followed by a fresh legal reply. Focused process
 tests additionally exercise concurrent refusal, deadlines, cancellation, shutdown,
 malformed/oversized IPC, inherited CPU ceilings and abrupt owner death.
+
+## W6 first-request investigation
+
+The owner independently measured a13.95s first production chess reply while warm
+replies stayed around1s. Retained W5 samples attribute4.6–9.6s to fresh import
+preload; fresh player/model setup is roughly80ms. A bounded local import trace
+found Torch dominated (2.13s cumulative locally), followed by the released game
+wiring/Anemone. Those host measurements do not predict Cloud Run wall time.
+
+A local source-versus-populated-bytecode experiment reduced import preload from
+2.37–2.39s to0.73–0.77s, but the cached production image using the same pip recipe
+already contained2512Torch bytecode files for2512sources. That old-image inspection
+is not exact W5 evidence. The normal candidate container receipt now records its
+actual Torch source/bytecode coverage without importing Torch for the inspection.
+We therefore do not claim recompilation will accelerate the public image and have
+not added redundant compilation, another model cache or a readiness warmer.
+Moving imports into readiness would move the wait to page startup and use startup
+CPU for visitors who never play; background warming also interacts with request
+CPU throttling. Neither removes the work without a measured tradeoff.
+
+W6 keeps the bounded import-only worker and zero minimum instances. Board-adjacent
+feedback now shows actual client waiting seconds; after4s it explains that engine
+startup can take around15s, occasionally longer, and offers switching games or
+Undo. It does not claim to know the current backend phase or invent progress.
+The counter does not rebuild the board or announce every tick to screen readers;
+the stage explanation is announced politely and independently per game.
+The existing20s engine deadline remains unchanged. This improves the first-move
+experience without claiming a cold-start speedup or increasing permanent capacity.
 
 ## Lifecycle and isolation
 
@@ -107,10 +171,10 @@ Neither is an explored-work counter or a confidence estimate.
 
 ## Production recommendation
 
-Keep the current cream/green presentation and this import-only architecture.
-Required CI must qualify the integrated image, installed package, both games,
-non-root command, ports, concurrency and lifecycle boundaries. Under a separately
-authorized new preview, measure the same positions on Cloud Run, cold/warm latency,
-RSS/managed memory, simultaneous requests and recovery at the existing resource
-limits. Recommend promotion only after those live checks and owner review; no new
-preview or production promotion is part of W2–W4 authorization.
+Retain the import-only architecture and approved presentation. W5's measured warm
+latency, legal replies, mobile/desktop sessions, resources and monitoring/rollback
+checks support production promotion of this exact image. The owner separately
+authorized that promotion after these checks. Keep minimum instances zero, preserve
+the captured legacy rollback revision/image and use the explicit release workflow.
+Cold-start cost remains visible above; no model/player cache or permanent worker
+capacity was added. W6 candidate presentation remains a separate local review.

@@ -43,13 +43,24 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.post("/api/move")
     def move():
-        game, moves = validate_request(request.get_json())
+        data = request.get_json()
+        include_evidence = False
+        if isinstance(data, dict):
+            data = data.copy()
+            include_evidence = data.pop("include_evidence", False)
+            if not isinstance(include_evidence, bool):
+                raise InvalidGame("include_evidence must be true or false.")
+        game, moves = validate_request(data)
         position = build_position(game, moves)
         if position.response()["outcome"]:
             raise InvalidGame("The game has finished.")
         if position.turn != "black":
             raise InvalidGame("It is White's turn; play a legal move first.")
-        result = app.config["SEARCH"](game, moves)
+        result = (
+            app.config["SEARCH"](game, moves, include_evidence=True)
+            if include_evidence
+            else app.config["SEARCH"](game, moves)
+        )
         position.push(result["move"])
         payload = position.response()
         payload["search"] = result

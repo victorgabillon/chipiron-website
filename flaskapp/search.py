@@ -129,7 +129,9 @@ class EngineWorker:
             self._imports_ms = ready.get("imports_ms", 0)
         return child
 
-    def search(self, game, moves):
+    def search(self, game, moves, *, include_evidence=False):
+        if not isinstance(include_evidence, bool):
+            raise ValueError("include_evidence must be a boolean")
         with self._lifecycle:
             if not self._slot.acquire(blocking=False):
                 raise SearchBusy("The engine is busy. Please retry shortly.")
@@ -142,7 +144,10 @@ class EngineWorker:
                 self._stop()
             deadline = started + SEARCH_TIMEOUT_SECONDS
             child = self._start(deadline)
-            payload = (json.dumps({"game": game, "moves": moves}) + "\n").encode()
+            request = {"game": game, "moves": moves}
+            if include_evidence:
+                request["include_evidence"] = True
+            payload = (json.dumps(request) + "\n").encode()
             if len(payload) > MAX_FRAME_BYTES:
                 raise ValueError("Oversized engine request")
             view = memoryview(payload)
@@ -175,8 +180,8 @@ class EngineWorker:
 _worker = EngineWorker()
 
 
-def search(game: str, moves: list[str]) -> dict:
-    return _worker.search(game, moves)
+def search(game: str, moves: list[str], *, include_evidence: bool = False) -> dict:
+    return _worker.search(game, moves, include_evidence=include_evidence)
 
 
 def shutdown():

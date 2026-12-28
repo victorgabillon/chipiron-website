@@ -25,6 +25,7 @@ def check_image(image):
         "flaskapp.flask_app:app",
     ]
     results = []
+    bytecode = None
     for port in (8080, 8091):
         start = time.monotonic()
         container = f"chipiron-website-check-{uuid.uuid4().hex}"
@@ -61,6 +62,19 @@ while True:
             docker("exec", container, "python", "-c", ready)
             ready_ms = round((time.monotonic() - start) * 1000, 2)
             assert docker("exec", container, "id", "-u") == "10001"
+            if bytecode is None:
+                bytecode = json.loads(
+                    docker(
+                        "exec",
+                        container,
+                        "python",
+                        "-c",
+                        "import json,sysconfig;from pathlib import Path;"
+                        "p=Path(sysconfig.get_path('purelib'))/'torch';"
+                        "print(json.dumps({'torch_source_files':len(list(p.rglob('*.py'))),"
+                        "'torch_bytecode_files':len(list(p.rglob('*.pyc')))}))",
+                    )
+                )
             script = Path(__file__).with_name("check_service.py").read_text()
             result = json.loads(
                 docker(
@@ -72,6 +86,7 @@ while True:
                     f"http://127.0.0.1:{port}",
                     commit,
                     "--concurrent",
+                    "--evidence",
                     input=script,
                 )
             )
@@ -92,6 +107,7 @@ while True:
         "network": "none",
         "cpu_limit": 1,
         "memory_limit_mib": 768,
+        "bytecode": bytecode,
         "results": results,
     }
 
