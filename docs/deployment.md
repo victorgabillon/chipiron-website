@@ -6,6 +6,30 @@ https://chipiron-759534873716.europe-west1.run.app/ . Other similarly named
 services and `europe-west2` are separate targets. Recheck identities, traffic,
 triggers and current rollback revision immediately before an authorized change.
 
+## Owner review and later activation
+
+Review [the four desktop/phone views](review/README.md) before approving a rollout.
+The current integration phase permits the PR and hosted consumer checks only.
+The following sequence still needs explicit authorization at its stated boundary:
+
+| Step | Evidence and decision |
+| --- | --- |
+| 1. Publish the exact tested image | After an authorized merge, require a successful **push-to-main** consumer run for that resulting commit. Verify its retained archive, receipt and image ID; publish those bytes without rebuilding. Record the registry digest. |
+| 2. Authenticate narrowly | Approve the dedicated deployer/runtime identities and restricted GitHub OIDC trust described below. Keep all credentialed steps behind a reviewed, manually dispatched workflow on protected main. |
+| 3. Create a preview | Approve the bounded public preview explicitly. Deploy by digest with `--no-traffic --tag=w-preview`; verify ordinary traffic still targets the captured serving revision. |
+| 4. Verify on Cloud Run | Check digest, source, release/model and revision identity; real legal chess and checkers replies; cold/warm latency, memory and bounded concurrent requests. Retain the probe result. |
+| 5. Promote explicitly | Obtain production promotion authorization for the **same verified revision**. Move ordinary traffic to that named revision and verify the public URL. |
+| 6. Observe and recover | Retain the previous revision/image, authorize the rollback rehearsal and observation window, and activate the lightweight checks below with agreed recipients. Restore the named prior revision on a failed rollout. |
+| 7. Propose engine updates | Let Dependabot propose released Chipiron updates; review locks, identities, model/API compatibility and consumer evidence. No automatic merge or promotion. |
+
+PR CI checks GitHub's synthetic merge commit, so its `/version` and container
+receipt identify that merge SHA, while the run metadata identifies the PR head.
+Record both. It qualifies integration with the current base, not an already
+published production image. A later authorized merge has its own identity and
+must pass main CI before its exact image can be published. PR runs do not save
+an image archive and cannot be inputs to the proposed credentialed publisher.
+[GitHub pull-request event semantics](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request).
+
 ## Local production image
 
 Use the approved Linux CPU wheelhouse, containing every hash in the runtime lock.
@@ -160,3 +184,21 @@ Limit retained tested archives to seven days; retain candidate/current/rollback
 images until explicitly retired, then propose registry retention separately.
 Build minutes, image storage/transfer and logs are additional cost drivers.
 [Observability pricing](https://cloud.google.com/products/observability/pricing).
+
+## Released-engine update proposals
+
+The included [Dependabot configuration](../.github/dependabot.yml) checks weekly
+for Chipiron package updates and allows one open engine-update PR. It becomes
+active after the configuration reaches the default branch. This is a scheduled
+release-discovery proposal, not an immediate release webhook or a deployment.
+Monthly GitHub Action updates are proposed separately.
+
+For each engine proposal, verify the official published wheel and release notes,
+regenerate the Linux CPU locks, update the recorded engine identity and review
+the required model bundle. Follow [the dependency-update procedure](testing.md#updating-dependencies).
+The drift check rejects a manifest-only version bump; both real-game checks,
+installed-wheel execution, browser checks and the offline production image must
+pass before review. A new accepted release then follows the same main-image,
+preview and explicit-promotion sequence above. Never substitute Git main, a
+local source path or an unreleased wheel for the official package.
+[Dependabot scheduling and filtering](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference).

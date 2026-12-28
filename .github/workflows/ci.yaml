@@ -34,12 +34,13 @@ jobs:
           ruff format --check .
           git diff --check
           timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_search.py tests/test_container_runner.py
-      - name: Packaged templates, scripts and model
+      - name: Installed wheel, assets, model and real engine without source imports
         run: |
           python -c "from setuptools.build_meta import build_wheel; build_wheel('work/dist')"
-          python -m pip install --no-deps --target /tmp/website-package work/dist/*.whl
+          sha256sum work/dist/*.whl > work/package-wheel.sha256
+          python -m pip install --no-deps --force-reinstall work/dist/*.whl
           cd /tmp
-          PYTHONPATH=/tmp/website-package python -c "from flaskapp.flask_app import app; c=app.test_client(); assert all(c.get(p).status_code==200 for p in ['/', '/about', '/static/main.css', '/static/scripts.js', '/readyz'])"
+          WEBSITE_COMMIT="$GITHUB_SHA" timeout 60 python -I "$GITHUB_WORKSPACE/scripts/check_installed.py" > "$GITHUB_WORKSPACE/work/package-receipt.json"
       - name: Browser controls, races and responsive layout
         run: timeout 65 node tests/browser-smoke.mjs
       - name: Build once and test the production command offline
@@ -59,6 +60,8 @@ jobs:
             work/browser-receipt.json
             work/website-*.png
             work/container-receipt.json
+            work/package-receipt.json
+            work/package-wheel.sha256
             work/image.tar.gz
             work/image.tar.gz.sha256
           retention-days: 7

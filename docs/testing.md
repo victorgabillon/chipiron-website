@@ -31,18 +31,25 @@ full multi-jumps, terminal display, retry, undo/reset races and 320/1100-pixel
 layouts. Screenshots and receipts go in ignored `work/`. These are UI evidence,
 not engine timing evidence. The test-only fixture routes are never packaged.
 
-Verify packaging independently of the checkout:
+Verify packaging in the approved website environment, independently of the
+checkout. Install the built website wheel without resolving or replacing its
+already hash-verified dependencies:
 
 ```sh
 python -c "from setuptools.build_meta import build_wheel; build_wheel('work/dist')"
-python -m pip install --no-deps --target /tmp/website-package work/dist/*.whl
+sha256sum work/dist/*.whl > work/package-wheel.sha256
+python -m pip install --no-deps --force-reinstall work/dist/*.whl
+WEBSITE_CHECKOUT="$PWD"
+export WEBSITE_COMMIT="$(git rev-parse HEAD)"
 cd /tmp
-PYTHONPATH=/tmp/website-package python -c "from flaskapp.flask_app import app; c=app.test_client(); assert all(c.get(p).status_code==200 for p in ['/', '/about', '/static/main.css', '/static/scripts.js', '/readyz'])"
+timeout 60 python -I "$WEBSITE_CHECKOUT/scripts/check_installed.py" > "$WEBSITE_CHECKOUT/work/package-receipt.json"
 ```
 
-Use a fresh task-owned target path if `/tmp/website-package` already belongs to
-another task. [Container checks](deployment.md) additionally prove first moves
-with the network disabled and the actual non-root production command.
+The isolated interpreter must load both website and engine from `site-packages`.
+This checks assets, model verification and genuine legal replies for both games,
+including the subprocess import path. No `PYTHONPATH`, editable install or sibling
+source checkout is needed. [Container checks](deployment.md) additionally prove
+first moves with the network disabled and the actual non-root production command.
 
 ## Updating dependencies
 
