@@ -427,8 +427,16 @@ def execute(directory, runtime_account):
                 "--no-cpu-boost",
                 "--cpu-throttling",
                 "--no-traffic",
-                f"--tag={TAG}",
             )
+            # Activate routing only after the immutable revision is ready. Combining
+            # revision creation and tag assignment left a healthy revision at edge 404.
+            revision(name, data["published_image"])
+            current = service()
+            require(
+                traffic(current) == data["baseline"]["traffic"] and tagged(current) is None,
+                "Service changed before preview tag activation",
+            )
+            cloud("services", "update-traffic", SERVICE, f"--update-tags={TAG}={name}")
             data["mutation_uncertain"] = False
             current = wait_traffic(data["baseline"]["traffic"])
             tag = tagged(current)

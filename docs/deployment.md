@@ -20,7 +20,7 @@ authorization at its stated boundary:
 | --- | --- |
 | 1. Publish the exact tested image | Select the explicitly approved successful **push-to-main** consumer run, whose commit remains an ancestor of main. Verify its retained archive, receipt and image ID; publish those bytes without rebuilding. Record the registry digest. Later deployment-only commits do not replace this candidate. |
 | 2. Authenticate narrowly | Approve the dedicated deployer/runtime identities and restricted GitHub OIDC trust described below. Keep all credentialed steps behind a reviewed, manually dispatched workflow on protected main. |
-| 3. Create a preview | Approve the bounded public preview explicitly. Deploy by digest with `--no-traffic --tag=w-preview`; verify ordinary traffic still targets the captured serving revision. |
+| 3. Create a preview | Approve the bounded public preview explicitly. Deploy by digest with `--no-traffic`, verify the ready revision, then attach `w-preview` separately; verify ordinary traffic still targets the captured serving revision. |
 | 4. Verify on Cloud Run | Check digest, source, release/model and revision identity; real legal chess and checkers replies; cold/warm latency, memory and bounded concurrent requests. Retain the probe result. |
 | 5. Promote explicitly | Obtain production promotion authorization for the **same verified revision**. Move ordinary traffic to that named revision and verify the public URL. |
 | 6. Observe and recover | Retain the previous revision/image, authorize the rollback rehearsal and observation window, and activate the lightweight checks below with agreed recipients. Restore the named prior revision on a failed rollout. |
@@ -168,8 +168,16 @@ gcloud run deploy chipiron --project=chipironchess --region=europe-west1 \
   --image="$IMAGE_DIGEST" --revision-suffix="$REVISION_SUFFIX" \
   --service-account="$RUNTIME_SA" --cpu=1 --memory=768Mi --concurrency=4 \
   --timeout=30 --min-instances=0 --max-instances=2 --no-cpu-boost \
-  --cpu-throttling --no-traffic --tag=w-preview
+  --cpu-throttling --no-traffic
+# Verify the ready revision's digest and unchanged baseline before attaching the tag.
+gcloud run services update-traffic chipiron --project=chipironchess --region=europe-west1 \
+  --update-tags="w-preview=chipiron-${REVISION_SUFFIX}"
 ```
+
+Revision creation and tag activation are separate operations. This allows the
+pipeline to verify the ready immutable revision before activating its public route.
+Tag activation preserves existing ordinary traffic and unrelated tags; bounded
+HTTP readiness checks still verify the actual route before legal-game probes.
 
 The current service allows `allUsers` invocation. A tag on that service is also
 public: zero normal traffic is **not private access**. Authorize that bounded

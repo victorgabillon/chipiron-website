@@ -327,12 +327,13 @@ def operator(tmp_path, monkeypatch):
                 }
             }
         if args[0] == "deploy":
-            state["tag"] = CANDIDATE
             return {}
         if args[:2] == ("services", "update-traffic"):
-            state["ordinary"] = next(
-                arg for arg in args if arg.startswith("--to-revisions=")
-            ).split("=")[1]
+            for arg in args:
+                if arg.startswith("--to-revisions="):
+                    state["ordinary"] = arg.split("=")[1]
+                if arg.startswith("--update-tags="):
+                    state["tag"] = arg.split("=")[2]
             if f"--remove-tags={release.TAG}" in args:
                 state["tag"] = None
             return {}
@@ -386,17 +387,61 @@ def test_preview_deploys_by_digest_without_ordinary_traffic(operator):
     assert operator["ordinary"] == BASELINE
     assert operator["tag"] == CANDIDATE
     commands = mutations(operator)
-    assert len(commands) == 1
+    assert len(commands) == 2
     assert commands[0][:2] == ("deploy", release.SERVICE)
     assert f"--image={NEW_IMAGE}" in commands[0]
     assert "--no-traffic" in commands[0]
-    assert f"--tag={release.TAG}" in commands[0]
+    assert not any(arg.startswith("--tag=") for arg in commands[0])
     assert "--revision-suffix=w-10-20-1" in commands[0]
+    assert commands[1] == (
+        "services",
+        "update-traffic",
+        release.SERVICE,
+        f"--update-tags={release.TAG}={CANDIDATE}",
+    )
+    readiness = operator["calls"].index(("revisions", "describe", CANDIDATE))
+    assert operator["calls"].index(commands[0]) < readiness < operator["calls"].index(commands[1])
     assert operator["probes"] == [(PREVIEW_URL, CANDIDATE)]
     assert len(operator["records"]) == 1
     assert (
         json.loads((operator["directory"] / "release.json").read_text())["deployment_record"] == 42
     )
+
+
+@pytest.mark.parametrize("drift", ["ordinary", "tag"])
+def test_preview_preserves_foreign_changes_before_tag_activation(operator, monkeypatch, drift):
+    original = release.cloud
+
+    def cloud(*args):
+        result = original(*args)
+        if args[0] == "deploy":
+            operator[drift] = FOREIGN
+        return result
+
+    monkeypatch.setattr(release, "cloud", cloud)
+    with pytest.raises(ValueError, match="Service changed before preview tag activation"):
+        run_operation(operator, release_input())
+    assert operator[drift] == FOREIGN
+    assert len(mutations(operator)) == 1
+    result = json.loads((operator["directory"] / "release.json").read_text())
+    assert result["status"] == "failed" and "recovery_error" in result
+
+
+def test_failed_tag_activation_restores_baseline(operator, monkeypatch):
+    original = release.cloud
+
+    def cloud(*args):
+        result = original(*args)
+        if any(arg.startswith("--update-tags=") for arg in args):
+            raise TimeoutError("Tag operation acknowledgement lost")
+        return result
+
+    monkeypatch.setattr(release, "cloud", cloud)
+    with pytest.raises(TimeoutError, match="acknowledgement lost"):
+        run_operation(operator, release_input())
+    assert operator["ordinary"] == BASELINE and operator["tag"] is None
+    result = json.loads((operator["directory"] / "release.json").read_text())
+    assert result["status"] == "failed" and result["recovery"]["target"]["revision"] == BASELINE
 
 
 def test_preview_preserves_tag_created_during_publication(operator, monkeypatch):
