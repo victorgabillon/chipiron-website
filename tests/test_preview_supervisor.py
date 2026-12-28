@@ -558,3 +558,34 @@ def test_normal_24_hour_supervision_has_bounded_execution_work():
     assert preview.workflow.now <= NOW + 86400
     assert len(preview.patches) == 1
     assert preview.workflow.steps < 25000
+
+
+@pytest.mark.parametrize("mode", ["transient", "persistent", "after_ready", "forbidden"])
+def test_initial_edge_propagation_grace_never_hides_a_later_failure(mode):
+    preview = Preview()
+    original = preview.get
+
+    def get(**request):
+        age = preview.workflow.now - NOW
+        if request["url"] == PREVIEW_URL + "/healthz" and (
+            mode in ("persistent", "forbidden")
+            or (mode == "transient" and age < 45)
+            or (mode == "after_ready" and age >= 300)
+        ):
+            raise Failure({"code": 403 if mode == "forbidden" else 404})
+        return original(**request)
+
+    preview.workflow.handlers["http.get"] = get
+    if mode == "transient":
+        preview.remove_at = NOW + 300
+        result = preview.run()
+        assert result["status"] == "tag_removed_externally"
+        assert not preview.patches
+    else:
+        result = preview.run()
+        assert result["status"] == "failed"
+        assert len(preview.patches) == 1
+        assert (
+            preview.workflow.now
+            == NOW + {"persistent": 125, "after_ready": 305, "forbidden": 5}[mode]
+        )
