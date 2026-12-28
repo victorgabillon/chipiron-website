@@ -111,6 +111,14 @@ request, real legal chess/checkers replies, repeated requests and concurrent
 size, startup/HTTP/search timings and cgroup peak memory (including page cache).
 The local image ID is not a registry manifest digest.
 
+The engine process now retains imports between requests, while player/model,
+position and seeded RNG are constructed afresh. It remains lazy with zero minimum
+instances; no extra worker or permanent infrastructure is introduced. Gunicorn's
+worker-exit hook kills/reaps the owned process; Linux parent-death signalling also
+covers abrupt owner death. See [response profiling](response-time.md). The previous
+public preview runs its original image until its existing supervisor removes its tag;
+merging these changes does not deploy them.
+
 Use `/version` for public liveness and exact source/package/model/revision identity.
 Cloud Run reserves some paths ending in `z`: `/healthz` returns an edge 404 on this
 service even when the application is healthy. Avoid both `/healthz` and `/readyz`

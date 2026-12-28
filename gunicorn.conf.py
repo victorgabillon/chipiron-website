@@ -12,3 +12,12 @@ max_requests = 1000
 max_requests_jitter = 100
 accesslog = "-"
 errorlog = "-"
+
+# No operator control socket is used; keep the non-root runtime home read-only.
+control_socket_disable = True
+
+
+def worker_exit(server, worker):
+    from flaskapp.search import shutdown
+
+    shutdown()

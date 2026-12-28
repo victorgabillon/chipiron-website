@@ -15,7 +15,10 @@ The Python checks exercise installed Chipiron 0.3.0 through both real Flask move
 routes, not an engine mock. They validate legality rather than an expected move.
 They cover draw history restoration, promotions, terminal/invalid positions,
 checkers coordinates, mandatory complete captures, crowning, exhaustion/no moves,
-request limits, model damage, concurrency refusal and killed/reaped timeout children.
+request limits, model damage, concurrency refusal, persistent process reuse/recycling,
+killed/reaped timeout/cancelled/crashed children, web-owner death and cumulative CPU
+allowances. The ordinary CI recipe qualifies the changed production command and
+installed wheel without source imports.
 No scientific training or broad upstream suite runs.
 
 The container-runner regression uses a fake Docker executable to interrupt the
@@ -28,7 +31,8 @@ can use an already installed `ws`). Override `CHROME_BIN` and `PYTHON` if needed
 It starts its own loopback server and labels delayed legal replies and special
 positions as fixtures. It checks click, drag handlers, keyboard, promotion,
 full multi-jumps, last-move paths, terminal display, retry, undo/reset races,
-preserving an already selected game, board-adjacent mobile feedback, expandable
+preserving independent games across switching and background replies, an already
+selected game, board-adjacent mobile feedback, expandable
 timing explanations and 320/1100-pixel
 layouts. Screenshots and receipts go in ignored `work/`. These are UI evidence,
 not engine timing evidence. The test-only fixture routes are never packaged.
