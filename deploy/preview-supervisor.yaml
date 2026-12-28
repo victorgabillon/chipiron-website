@@ -245,11 +245,6 @@ observe:
             - route:
                 try:
                   steps:
-                    - health:
-                        call: http.get
-                        args:
-                          url: ${plan.url + "/healthz"}
-                          timeout: 30
                     - identity:
                         call: http.get
                         args:

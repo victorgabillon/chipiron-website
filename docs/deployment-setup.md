@@ -118,7 +118,7 @@ Failures are failed Actions runs; enable notifications for the agreed operator.
 GitHub scheduling may be delayed or disabled after repository inactivity, so this
 synthetic is not the uptime alerting system.
 
-At activation, configure a native five-minute public `/healthz` uptime check from
+At activation, configure a native five-minute public `/version` uptime check from
 three regions, alerting on two consecutive failures. Add the native 5xx/p95
 thresholds in [the resource guide](deployment.md#initial-resources-monitoring-and-cost).
 These resources and notification channels are proposed, not created by the release
@@ -148,6 +148,11 @@ starts an execution and waits for its first successful service/traffic read **be
 creating the public tag. The receipt retains its identity and exact workflow revision.
 It refuses to deploy without an active execution. No local process, GitHub cron,
 service-account key or human session owns the deadline.
+
+Public health and identity use the existing `/version` endpoint. Cloud Run reserves
+some z-ending paths, so the supervisor must not probe `/healthz` or `/readyz`.
+Package/model verification runs before the app serves this identity; initial genuine
+game probes establish operational readiness without rebuilding the selected image.
 
 The execution accepts only a named candidate/baseline and exact package/model/source
 identity, waits up to 15 minutes for deployment, then checks every five minutes.

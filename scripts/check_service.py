@@ -25,7 +25,9 @@ def check(base, expected_commit, *, concurrent=False, cloud_concurrent=False, en
             return error.code, json.loads(error.read())
 
     first_http_ms = None
-    for path in ("/", "/about", "/healthz", "/readyz", "/static/main.css", "/static/scripts.js"):
+    # Public Cloud Run reserves some z-ending paths. Local readiness/hash checks
+    # remain in check_container/check_installed; real replies prove readiness here.
+    for path in ("/", "/about", "/static/main.css", "/static/scripts.js"):
         started = time.monotonic()
         status, content = request(path)
         if first_http_ms is None:
@@ -66,7 +68,8 @@ def check(base, expected_commit, *, concurrent=False, cloud_concurrent=False, en
         for status, result in replies:
             if status == 200:
                 assert result["moves"][-1] in legal and result["turn"] == "white", result
-        assert request("/healthz")[0] == 200
+        status, recovered = request("/version")
+        assert status == 200 and recovered == identity
     return {
         "identity": identity,
         "first_http_ms": first_http_ms,

@@ -140,8 +140,8 @@ def wait_preview_route(url, identity, name):
     while True:
         require(time.monotonic() < deadline, "Preview route did not become ready in 120 seconds")
         try:
-            with urllib.request.urlopen(url + "/healthz", timeout=10) as response:
-                require(json.load(response).get("status") == "ok", "Preview health check failed")
+            # Cloud Run reserves some z-ending paths, including /healthz.
+            # /version is served only after package/model verification at startup.
             with urllib.request.urlopen(url + "/version", timeout=10) as response:
                 actual = json.load(response)
             require(
@@ -428,8 +428,8 @@ def execute(directory, runtime_account):
                 "--cpu-throttling",
                 "--no-traffic",
             )
-            # Activate routing only after the immutable revision is ready. Combining
-            # revision creation and tag assignment left a healthy revision at edge 404.
+            # Activate routing only after checking the ready immutable revision
+            # and the captured baseline again.
             revision(name, data["published_image"])
             current = service()
             require(

@@ -416,7 +416,7 @@ class Preview:
                 body = {}
             return {"body": body}
         if url == PREVIEW_URL + "/healthz":
-            return {"body": {"status": "ok"}}
+            raise Failure({"code": 404, "message": "reserved edge path"})
         if url == PREVIEW_URL + "/version":
             return {"body": self.version}
         pytest.fail(f"Unexpected HTTP GET {request}")
@@ -524,7 +524,7 @@ def test_guard_failure_closes_preview_and_logs_cost_and_observations(cause):
     elif cause == "metric_api":
         preview.fail_url = METRICS_URL
     elif cause == "health":
-        preview.fail_url = PREVIEW_URL + "/healthz"
+        preview.fail_url = PREVIEW_URL + "/version"
     else:
         preview.usage = 50000
     result = preview.run()
@@ -567,7 +567,7 @@ def test_initial_edge_propagation_grace_never_hides_a_later_failure(mode):
 
     def get(**request):
         age = preview.workflow.now - NOW
-        if request["url"] == PREVIEW_URL + "/healthz" and (
+        if request["url"] == PREVIEW_URL + "/version" and (
             mode in ("persistent", "forbidden")
             or (mode == "transient" and age < 45)
             or (mode == "after_ready" and age >= 300)
