@@ -1,0 +1,25 @@
+{
+  "id": "VictorGabillon/chipiron/prelu_no_bug@aca176fab32ff2d2e560b68b9bba07687ba08618",
+  "revision": "aca176fab32ff2d2e560b68b9bba07687ba08618",
+  "repository": "https://huggingface.co/VictorGabillon/chipiron",
+  "license": "MIT",
+  "license_source": "https://huggingface.co/VictorGabillon/chipiron/blob/aca176fab32ff2d2e560b68b9bba07687ba08618/README.md",
+  "weights_file": "param_multi_layer_perceptron_772_20_1_parametric_relu_hyperbolic_tangent_player_to_move.pt",
+  "files": {
+    "architecture.yaml": {
+      "sha256": "65edbc54b9a70d479cb96bd52d7ccf6c7bb65d93429de22b1a74e8be62df8a3f",
+      "bytes": 267,
+      "git_blob": "2c9b0e087e11251c93ec1e1aa5663a1612fc1f62"
+    },
+    "chipiron_nn.yaml": {
+      "sha256": "556af8082dff270e3e0f506cad3ffdd5b8d3a813c2150f7af98f73e3d5381730",
+      "bytes": 61,
+      "git_blob": "c84c07b859af12819eb3d2df2879932984bb2c73"
+    },
+    "param_multi_layer_perceptron_772_20_1_parametric_relu_hyperbolic_tangent_player_to_move.pt": {
+      "sha256": "faae22e36c550e7ec15ccac7cbf53e6cf92dc27d2dcf7f3e6674b19338909531",
+      "bytes": 64204,
+      "git_blob": "f472ad86c53b8ee9b004418bd6ad9c6b5d438931"
+    }
+  }
+}

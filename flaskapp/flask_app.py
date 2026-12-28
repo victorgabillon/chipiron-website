@@ -1,93 +1,91 @@
-import json
-import random
-from encodings.punycode import T
-from typing import Union
+"""Validated, stateless HTTP game boundary for the pinned Chipiron engine."""
 
-from chipiron.environments.chess_env.board import BoardChi, create_board_chi
-from chipiron.environments.chess_env.board.utils import FenPlusHistory, fen
-from chipiron.players.factory import create_chipiron_player
-from chipiron.players.move_selector.move_selector import MoveRecommendation
-from chipiron.scripts.chipiron_args import ImplementationArgs
-from flask import Flask, Response, render_template, request
-from flask_bootstrap import Bootstrap4
-from werkzeug.wrappers import Response as WerkzeugResponse
+from flask import Flask, jsonify, render_template, request
+from werkzeug.exceptions import BadRequest, RequestEntityTooLarge, UnsupportedMediaType
 
-# Uncomment and populate this variable in your code:
-PROJECT = "chipironchess"
+from flaskapp.games import InvalidGame, build_position, validate_request
+from flaskapp.identity import build_identity
+from flaskapp.search import SearchBusy, SearchFailed, search
 
-# Build structured log messages as an object.
-global_log_fields = {}
 
-# Add log correlation to nest all log messages.
-# This is only relevant in HTTP-based contexts, and is ignored elsewhere.
-# (In particular, non-HTTP-based Cloud Functions.)
-request_is_defined = "request" in globals() or "request" in locals()
-if request_is_defined and request:
-    trace_header = request.headers.get("X-Cloud-Trace-Context")
+def create_app(config: dict | None = None) -> Flask:
+    app = Flask(__name__)
+    app.config.update(MAX_CONTENT_LENGTH=16384, SEARCH=search)
+    if config:
+        app.config.update(config)
+    identity = build_identity()
 
-    if trace_header and PROJECT:
-        trace = trace_header.split("/")
-        global_log_fields["logging.googleapis.com/trace"] = (
-            f"projects/{PROJECT}/traces/{trace[0]}"
+    @app.get("/")
+    def index():
+        return render_template("index.html", identity=identity)
+
+    @app.get("/about")
+    def about():
+        return render_template("about.html", identity=identity)
+
+    @app.get("/healthz")
+    def health():
+        return jsonify(status="ok")
+
+    @app.get("/readyz")
+    def ready():
+        build_identity()
+        return jsonify(status="ready")
+
+    @app.get("/version")
+    def version():
+        return jsonify(identity)
+
+    @app.post("/api/position")
+    def position():
+        game, moves = validate_request(request.get_json())
+        return jsonify(build_position(game, moves).response())
+
+    @app.post("/api/move")
+    def move():
+        game, moves = validate_request(request.get_json())
+        position = build_position(game, moves)
+        if position.response()["outcome"]:
+            raise InvalidGame("The game has finished.")
+        if position.turn != "black":
+            raise InvalidGame("It is White's turn; play a legal move first.")
+        result = app.config["SEARCH"](game, moves)
+        position.push(result["move"])
+        payload = position.response()
+        payload["search"] = result
+        return jsonify(payload)
+
+    @app.errorhandler(InvalidGame)
+    def invalid(error):
+        return jsonify(error=str(error)), 400
+
+    @app.errorhandler(BadRequest)
+    @app.errorhandler(UnsupportedMediaType)
+    def malformed(_error):
+        return jsonify(error="Send valid JSON with Content-Type application/json."), 400
+
+    @app.errorhandler(RequestEntityTooLarge)
+    def too_large(_error):
+        return jsonify(error="Request exceeds the 16 KiB limit."), 413
+
+    @app.errorhandler(SearchBusy)
+    def busy(error):
+        return jsonify(error=str(error)), 429, {"Retry-After": "2"}
+
+    @app.errorhandler(SearchFailed)
+    def failed(error):
+        return jsonify(error=str(error)), 503
+
+    @app.after_request
+    def headers(response):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
         )
+        return response
 
-# Complete a structured log entry.
-entry = dict(
-    severity="NOTICE",
-    message="This is the default display field.",
-    # Log viewer accesses 'component' as jsonPayload.component'.
-    component="arbitrary-property",
-    **global_log_fields,
-)
-
-print(json.dumps(entry))
+    return app
 
 
-app = Flask(__name__)
-bootstrap = Bootstrap4(app)
-
-
-@app.route("/")
-def index() -> str:
-    """Render the index page."""
-    return render_template("index.html")
-
-
-# @app.route('/move/<int:depth>/')
-@app.route("/move/<path:fen_>/", methods=["GET", "POST"])
-def get_move(fen_: fen) -> str:
-    """Calculate and return the recommended chess move for the given FEN string."""
-    print("Calculating...")
-    print("fen", fen_, type(fen_))
-    random_generator = random.Random()
-    player = create_chipiron_player(
-        implementation_args=ImplementationArgs(),
-        universal_behavior=False,
-        random_generator=random_generator,
-        tree_move_limit=500,
-    )
-
-    move_reco: MoveRecommendation = player.select_move(
-        fen_plus_history=FenPlusHistory(current_fen=fen_), seed_int=0
-    )
-    print("Move found!", move_reco.move)
-    print()
-    res = str(move_reco.move)
-    del player
-    del move_reco
-    return res
-
-
-@app.route("/test/<string:tester>")
-def test_get(tester: str) -> str:
-    return tester
-
-
-@app.route("/about")
-def about() -> Union[str, Response, WerkzeugResponse]:
-    """About route."""
-    return render_template("about.html")
-
-
-if __name__ == "__main__":
-    app.run(debug=True)
+app = create_app()

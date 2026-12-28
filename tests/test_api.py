@@ -1,0 +1,91 @@
+"""Real Flask routes, including small released-engine integration checks."""
+
+import pytest
+
+from flaskapp.flask_app import create_app
+from flaskapp.games import build_position
+from flaskapp.search import SearchBusy, SearchFailed
+
+
+@pytest.fixture
+def app():
+    return create_app({"TESTING": True})
+
+
+def test_assets_and_identity(app):
+    client = app.test_client()
+    for path in [
+        "/",
+        "/about",
+        "/healthz",
+        "/readyz",
+        "/version",
+        "/static/main.css",
+        "/static/scripts.js",
+    ]:
+        assert client.get(path).status_code == 200
+    identity = client.get("/version").json
+    assert identity["engine_version"] == "0.3.0"
+    assert identity["model_id"].endswith("@aca176fab32ff2d2e560b68b9bba07687ba08618")
+    assert client.get("/test/echo").status_code == 404
+    assert client.get("/move/any/").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        {"game": "bad"},
+        {"moves": ["e2e5"]},
+        {"moves": ["e2e4"] * 513},
+        {"moves": [False]},
+        {"moves": ["x" * 101]},
+        {"game": "chess", "depth": 99},
+    ],
+)
+def test_invalid_requests(app, payload):
+    response = app.test_client().post("/api/position", json=payload)
+    assert response.status_code == 400
+    assert "error" in response.json
+
+
+def test_turn_terminal_and_input_limits(app):
+    client = app.test_client()
+    assert client.post("/api/move", json={"moves": []}).status_code == 400
+    assert (
+        client.post("/api/move", json={"moves": ["f2f3", "e7e5", "g2g4", "d8h4"]}).status_code
+        == 400
+    )
+    assert (
+        client.post("/api/position", data="{", content_type="application/json").status_code == 400
+    )
+    assert (
+        client.post("/api/position", data="x" * 17000, content_type="application/json").status_code
+        == 413
+    )
+
+
+@pytest.mark.parametrize("error,code", [(SearchBusy("busy"), 429), (SearchFailed("failed"), 503)])
+def test_search_error_contract(app, error, code):
+    def fail(*_args):
+        raise error
+
+    app.config["SEARCH"] = fail
+    response = app.test_client().post("/api/move", json={"game": "chess", "moves": ["e2e4"]})
+    assert response.status_code == code
+    assert response.json["error"] == str(error)
+
+
+@pytest.mark.engine
+@pytest.mark.parametrize("game", ["chess", "checkers"])
+def test_released_engine_reply(app, game):
+    first = build_position(game, []).legal()[0]["name"]
+    before = build_position(game, [first])
+    reply = app.test_client().post("/api/move", json={"game": game, "moves": [first]})
+    assert reply.status_code == 200, reply.json
+    result = reply.json
+    assert result["moves"][-1] in {move["name"] for move in before.legal()}
+    assert result["turn"] == "white"
+    assert result["search"]["elapsed_ms"] >= 0
+    assert result["search"]["tree_branch_limit"] == 500
+    assert result["search"]["request_ms"] >= result["search"]["elapsed_ms"]
