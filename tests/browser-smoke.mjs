@@ -250,11 +250,12 @@ try {
   await wait("document.getElementById('move-count').textContent==='2 half-moves'", "retry completes move");
   await click("#reset");
   await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", "reset before drag");
-  if (!await evaluate("[...document.querySelectorAll('#board img.piece')].every(i=>i.complete&&i.naturalWidth>0)")) throw Error('Custom piece artwork failed to load');
-  await evaluate(`{window.dragImageIsPiece=false;const original=DataTransfer.prototype.setDragImage;DataTransfer.prototype.setDragImage=function(element,x,y){window.dragImageIsPiece=element.matches('.piece,.disc')&&!element.matches('.square');original.call(this,element,x,y);};}`);
+  if (!await evaluate("document.querySelectorAll('#board .piece img').length===32 && [...document.querySelectorAll('#board .piece img')].every(i=>i.complete&&i.naturalWidth>0&&!i.draggable)")) throw Error('Custom piece artwork failed to load or can start an image drag');
+  await evaluate(`{window.dragImages=[];const original=DataTransfer.prototype.setDragImage;DataTransfer.prototype.setDragImage=function(element,x,y){const bounds=element.getBoundingClientRect();const image=element.querySelector('img');window.dragImages.push({pieceOnly:element.matches('.piece,.disc')&&!element.matches('.square')&&!element.querySelector('.coordinate'),rendered:element.tagName!=='IMG'&&(!image||(image.complete&&image.naturalWidth>0)),centered:bounds.width>0&&bounds.height>0&&Math.abs(x-bounds.width/2)<1&&Math.abs(y-bounds.height/2)<1,game:element.matches('.disc')?'checkers':'chess'});original.call(this,element,x,y);};}`);
   await evaluate(`{const transfer=new DataTransfer();document.querySelector('[data-square="e2"]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:transfer}));document.querySelector('[data-square="e4"]').dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:transfer}));}`);
   await wait("document.getElementById('move-count').textContent==='2 half-moves'", "drag handlers complete move");
-  if (!await evaluate("window.dragImageIsPiece")) throw Error("Drag image contains the square instead of only the piece");
+  if (!await evaluate("window.dragImages.some(i=>i.game==='chess'&&i.pieceOnly&&i.rendered&&i.centered)")) throw Error("Chess drag image must capture the rendered piece, centered without its square or coordinates");
+  checks.push("chess drag captures loaded artwork through a rendered element, centered without the square");
   await evaluate(`window.originalFetch('/_fixtures/promotion').then(r=>r.json()).then(data=>{window.scenario=data;window.sentMove=null;window.fetch=(url,options)=>{if(url==='/api/position'){const moves=JSON.parse(options.body).moves;window.sentMove=moves.at(-1);return Promise.resolve(new Response(JSON.stringify(moves.length?window.scenario.after:window.scenario.before)));}return window.originalFetch(url,options);}})`);
   await click("#reset");
   await wait("!!document.querySelector('[data-square=\"a7\"]').querySelector('.piece')", "promotion fixture loads");
@@ -266,8 +267,10 @@ try {
   await click('[data-game="checkers"]');
   await wait("document.getElementById('board').getAttribute('aria-busy')==='false' && document.querySelectorAll('.disc').length===24", "checkers initial board");
   const legal = await evaluate(`fetch('/api/position',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:'checkers',moves:[]})}).then(r=>r.json()).then(p=>p.legal_moves[0].path)`);
-  await move(legal[0], legal[1]);
+  await evaluate(`{const transfer=new DataTransfer();document.querySelector('[data-square="${legal[0]}"]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:transfer}));document.querySelector('[data-square="${legal[1]}"]').dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:transfer}));}`);
   await wait("document.getElementById('move-count').textContent==='2 half-moves'", "checkers move and fixture reply");
+  if (!await evaluate("window.dragImages.some(i=>i.game==='checkers'&&i.pieceOnly&&i.rendered&&i.centered)")) throw Error("Checkers drag image must remain the centered disc alone");
+  checks.push("checkers retains its rendered disc drag image and legal drop");
   const checkersHistory = await evaluate("document.getElementById('history').textContent");
   await click('[data-game="checkers"]');
   if (await evaluate("document.getElementById('history').textContent") !== checkersHistory) throw Error("Selected checkers reset history");

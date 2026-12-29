@@ -804,7 +804,8 @@ nav a[aria-current=page] { color: var(--green); border-bottom-color: var(--green
 .board-frame { border-radius: 16px; overflow: hidden; box-shadow: 0 4px 0 #13352f18; }
 #board,#preview-board { margin: 0; width: 100%; max-width: none; border-radius: 0; aspect-ratio: 1; }
 #board .square,#preview-board .square { padding: 0; border-radius: 0; }
-#board img.piece,#preview-board img.piece { width: 83%; height: 83%; object-fit: contain; pointer-events: none; -webkit-text-stroke: 0; filter: drop-shadow(0 1px 0 #13352f26); }
+#board .piece,#preview-board .piece { display: block; width: 83%; height: 83%; pointer-events: none; -webkit-text-stroke: 0; }
+.piece img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 1px 0 #13352f26); }
 .square.last-from { background: #ffd795; }
 .square.last-to { background: #ffac6a; box-shadow: inset 0 0 0 3px #a84512; }
 .square.last-to::after { content: ""; position: absolute; bottom: 8%; right: 8%; width: 9%; height: 9%; background: #a83b08; border: 1px solid #fffefa; border-radius: 50%; pointer-events: none; }

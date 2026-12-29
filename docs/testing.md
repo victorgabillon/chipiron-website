@@ -45,8 +45,13 @@ negative/zero estimate bars, separate terminal/forced outcomes and expanded
 comparison at320px. Position previews remain search-free and game-local. Candidate and recorded-history
 previews share the main board, block live input, and support previous/next, Return
 and Escape. The 1280×800 check requires the board and first five candidates to fit;
-360×800 keeps comparison navigation beside the board. Custom piece SVGs remain
-the only dragged image. All six local mascots and fonts are checked as assets.
+360×800 keeps comparison navigation beside the board. Chess drag feedback captures
+the rendered piece container with loaded SVG artwork, centered without the square
+or coordinates; passing the SVG image directly gives a file icon in Firefox.
+Checkers keeps its disc-only feedback. Handler checks cover both legal drops;
+also check a real pointer drag in Firefox when changing this rendering, since
+synthetic drag events cannot verify the operating system's drag feedback.
+All six local mascots and fonts are checked as assets.
 The genuine local design captures are linked from [visual review](review/README.md);
 fixture values are presentation evidence, not real engine statistics.
 
