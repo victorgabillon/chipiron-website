@@ -250,8 +250,11 @@ try {
   await wait("document.getElementById('move-count').textContent==='2 half-moves'", "retry completes move");
   await click("#reset");
   await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", "reset before drag");
+  if (!await evaluate("[...document.querySelectorAll('#board img.piece')].every(i=>i.complete&&i.naturalWidth>0)")) throw Error('Custom piece artwork failed to load');
+  await evaluate(`{window.dragImageIsPiece=false;const original=DataTransfer.prototype.setDragImage;DataTransfer.prototype.setDragImage=function(element,x,y){window.dragImageIsPiece=element.matches('.piece,.disc')&&!element.matches('.square');original.call(this,element,x,y);};}`);
   await evaluate(`{const transfer=new DataTransfer();document.querySelector('[data-square="e2"]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:transfer}));document.querySelector('[data-square="e4"]').dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:transfer}));}`);
   await wait("document.getElementById('move-count').textContent==='2 half-moves'", "drag handlers complete move");
+  if (!await evaluate("window.dragImageIsPiece")) throw Error("Drag image contains the square instead of only the piece");
   await evaluate(`window.originalFetch('/_fixtures/promotion').then(r=>r.json()).then(data=>{window.scenario=data;window.sentMove=null;window.fetch=(url,options)=>{if(url==='/api/position'){const moves=JSON.parse(options.body).moves;window.sentMove=moves.at(-1);return Promise.resolve(new Response(JSON.stringify(moves.length?window.scenario.after:window.scenario.before)));}return window.originalFetch(url,options);}})`);
   await click("#reset");
   await wait("!!document.querySelector('[data-square=\"a7\"]').querySelector('.piece')", "promotion fixture loads");
@@ -335,6 +338,11 @@ try {
   await wait("document.querySelectorAll('.candidate-row').length===5 && !document.getElementById('show-candidates').hidden && document.getElementById('evaluation-scale').textContent.includes('neither pawns nor percentages')", "candidate rows are bounded and neural score scale is explained");
   if (!await evaluate("document.querySelector('[data-certainty=estimate] .candidate-value').textContent.includes('estimate') && document.querySelector('[data-certainty=forced] .candidate-value').textContent.includes('proven continuation') && document.querySelector('.evaluation-notes').textContent.includes('informed guess')")) throw Error('Estimates and proven outcomes are not clearly distinguished');
   checks.push('beginner explanation and evidence certainty distinguish estimates from reported proven outcomes');
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+  await evaluate("document.fonts.ready");
+  await evaluate("window.scrollTo(0,0)");
+  if (!await evaluate("document.querySelectorAll('.candidate-row')[4].getBoundingClientRect().bottom<=800 && document.getElementById('board').getBoundingClientRect().bottom<=800")) throw Error('Board and first five candidates do not fit together at 1280 × 800');
+  checks.push('desktop board and first five candidates fit together at 1280 × 800');
   await click('#show-candidates');
   if (!await evaluate("document.querySelectorAll('.candidate-row').length===7 && document.getElementById('candidate-coverage').textContent.includes('shortened')")) throw Error("Candidate expansion lost truncation explanation");
   if (!await evaluate(`(()=>{
@@ -351,22 +359,54 @@ try {
       document.querySelector('[data-score="-0.2"] .toward-black') &&
       document.querySelector('[data-score="0"] .candidate-comparison > span').style.width==='0%' &&
       document.getElementById('comparison-scale').textContent.includes('not win probabilities') &&
-      document.querySelector('.evaluation-key').textContent.includes('Lower for Chipiron');
+      document.querySelector('.evaluation-key').textContent.includes('lower favours Black');
   })()`)) throw Error('Score ordering, stable ties, selected move, comparison bounds or certainty semantics changed');
   checks.push('played move remains first; alternatives sort by genuine White scores with stable ties; exact outcomes are not plotted as estimates');
   await send('Emulation.setDeviceMetricsOverride',{width:320,height:1000,deviceScaleFactor:1,mobile:true});
   if (!await evaluate("document.documentElement.scrollWidth<=320 && [...document.querySelectorAll('.candidate-row')].every(r=>r.getBoundingClientRect().width>0)")) throw Error('Expanded candidate comparison overflows a narrow phone');
   await send('Emulation.setDeviceMetricsOverride',{width:1100,height:1000,deviceScaleFactor:1,mobile:false});
   checks.push('expanded comparison remains readable at 320 pixels');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'active'},{name:'prefers-reduced-motion',value:'reduce'}]});
+  await evaluate("document.body.style.fontSize='24px'");
+  if (!await evaluate("document.documentElement.scrollWidth<=1100 && [...document.querySelectorAll('.candidate-row')].every(r=>r.getBoundingClientRect().height>=44)")) throw Error('Large text or high contrast breaks candidate controls');
+  await evaluate("document.body.style.fontSize=''");
+  await send('Emulation.setEmulatedMedia',{features:[]});
+  checks.push('large text and forced-colour controls remain usable with reduced motion');
   const educationHistory = await evaluate("document.getElementById('history').textContent");
   await evaluate("[...document.querySelectorAll('.candidate-row')].find(r=>r.dataset.candidate===window.candidateFixture[0].name).focus()");
   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'});
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
-  await wait("document.querySelectorAll('#preview-board [data-preview-square]').length===64 && document.activeElement.dataset.candidate===window.candidateFixture[0].name", "keyboard candidate opens a separate read-only board and keeps focus");
+  await wait("document.querySelectorAll('#preview-board [data-preview-square]').length===64 && document.activeElement.dataset.candidate===window.candidateFixture[0].name", "keyboard candidate replaces the main board with a read-only position and keeps focus");
   if (await evaluate("document.getElementById('history').textContent") !== educationHistory || !await evaluate("window.educationRequests.length===1 && document.getElementById('move-count').textContent==='2 half-moves'")) throw Error("Candidate inspection mutated the game or launched a search");
   checks.push("candidate inspection uses position rendering only, preserves history and launches no search");
+  if (!await evaluate("document.getElementById('board').hidden && !document.getElementById('preview-board').hidden && !document.querySelector('#board [draggable=true]')")) throw Error('Preview did not exclusively own the board or disabled drag');
+  await move('g1','f3');
+  if (!await evaluate("window.educationRequests.length===1 && document.getElementById('move-count').textContent==='2 half-moves'")) throw Error('Preview allowed a live move');
+  await click('#return-to-game');
+  if (!await evaluate("!document.getElementById('board').hidden && document.getElementById('preview-board').hidden && document.activeElement.dataset.square && document.getElementById('status').textContent==='Your move.'")) throw Error('Return failed to restore board and keyboard focus');
+  await click('.candidate-row');
+  await wait("document.querySelectorAll('#preview-board [data-preview-square]').length===64", 'played candidate can be revisited');
+  await click('#next-candidate');
+  await wait("document.querySelector('.candidate-row[aria-pressed=true]')===document.querySelectorAll('.candidate-row')[1] && !document.getElementById('preview-board').hidden", 'next follows the displayed stable candidate order');
+  await send('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:1,mobile:true});
+  await evaluate("document.querySelector('.board-frame').scrollIntoView({block:'start'})");
+  if (!await evaluate("document.getElementById('return-to-game').getBoundingClientRect().bottom<800 && document.getElementById('next-candidate').getBoundingClientRect().bottom<800 && document.documentElement.scrollWidth<=360")) throw Error('Phone preview and navigation cannot be used together');
+  await click('#previous-candidate');
+  await wait("document.querySelector('.candidate-row[aria-pressed=true]')===document.querySelector('.candidate-row')", 'phone previous restores the played candidate without a search');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  if (!await evaluate("!document.getElementById('board').hidden && document.getElementById('candidate-preview').hidden")) throw Error('Escape did not leave preview');
+  await click('#history-start');
+  await wait("document.querySelector('#preview-board [data-preview-square=e2] .piece') && document.getElementById('previous-candidate').disabled", 'history starts from the actual initial position');
+  await click('#next-candidate');
+  await wait("document.querySelector('#preview-board [data-preview-square=e4] .piece') && document.getElementById('preview-title').textContent.startsWith('1.')", 'history advances the recorded move without a new search');
+  await click('#return-to-game');
+  if (await evaluate("document.getElementById('history').textContent") !== educationHistory || !await evaluate("window.educationRequests.length===1")) throw Error('Returning from history changed the game or searched');
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+  checks.push('same-board previews block gameplay; previous/next, Return and Escape preserve history, keyboard focus and zero extra searches');
+
   await evaluate("window.previewFailMove=window.candidateFixture[1].name;[...document.querySelectorAll('.candidate-row')].find(r=>r.dataset.candidate===window.candidateFixture[1].name).click()");
-  await wait("!document.getElementById('preview-error').hidden && document.getElementById('error').hidden && document.getElementById('status').textContent==='Your move.'", "candidate preview errors are localized and leave gameplay ready");
+  await wait("!document.getElementById('preview-error').hidden && document.getElementById('error').hidden && document.getElementById('status').textContent.startsWith('Exploring') && !document.getElementById('return-to-game').hidden", "candidate preview errors are localized with a return to the unchanged game");
   await evaluate("window.previewFailMove=null;window.previewDelayMove=window.candidateFixture[0].name;[...document.querySelectorAll('.candidate-row')].find(r=>r.dataset.candidate===window.candidateFixture[0].name).click();[...document.querySelectorAll('.candidate-row')].find(r=>r.dataset.candidate===window.candidateFixture[2].name).click()");
   await wait("document.querySelector('.candidate-row[aria-pressed=true]').dataset.candidate===window.candidateFixture[2].name && document.querySelectorAll('#preview-board [data-preview-square]').length===64", "new candidate replaces a stale position request");
   await new Promise(r=>setTimeout(r,400));

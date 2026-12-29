@@ -1,3 +1,37 @@
+# Scientific games family review
+
+The supplied local artwork and fonts now connect Play, Learn and Ecosystem.
+Candidate and recorded-history previews use the main board; Return to game,
+Escape and adjacent previous/next controls preserve the actual game. The played
+move keeps its label. Genuine reported values, White perspective, stable ties
+and separate certainty labels remain unchanged.
+
+| Game | Desktop 1280×800 | Phone 360×800 |
+| --- | --- | --- |
+| Chess | [View](family-chess-desktop.png) | [View](family-chess-phone.png) |
+| Checkers | [View](family-checkers-desktop.png) | [View](family-checkers-phone.png) |
+
+These are viewport captures of the actual local application with **genuine
+Chipiron 0.3.0 replies**, not the supplied prototype's fixtures. Phone captures
+show the board after choosing an alternative; cycling and returning need no
+scroll back to the list. Desktop shows the board and first five candidates
+together. [Capture identity, exact presentation hashes and replies](family-capture.json).
+The checkout includes these presentation changes over the recorded base commit;
+the receipt explicitly identifies the uncommitted capture source. Hosted CI
+qualifies the final committed package and container separately.
+
+Local chess selection/response: 0.140/1.249 seconds; checkers: 0.189/0.316 seconds.
+These single UI samples are not a performance distribution or Cloud Run claim.
+No search budget, engine/model identity, worker architecture or dependency changed.
+
+The companion Chipiron change applies the same family to native launcher,
+game/replay and read-only research views. Genuine search counts/PV remain a
+separate upstream interface proposal; no absent data is synthesized. The ordinary
+website gameplay path still omits optional evidence unless explicitly enabled.
+Production rollout remains an explicit, separately verified operation.
+
+---
+
 # Current production and next educational review
 
 W6 is approved and promoted at the permanent

@@ -2,14 +2,6 @@
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
-  const symbols = {
-    p: "♟",
-    r: "♜",
-    n: "♞",
-    b: "♝",
-    q: "♛",
-    k: "♚"
-  };
   const pieceNames = {
     p: "pawn",
     r: "rook",
@@ -146,45 +138,88 @@
     if (value.certainty === "forced") return `${number} · proven continuation`;
     return `${number} · estimate`;
   }
-  async function previewCandidate(move, session = active) {
-    const evidence = session.evidence;
-    const candidate = evidence?.candidates.find(item => item.move === move);
-    if (!candidate) return;
+  function orderedCandidates(session = active) {
+    return (session.evidence?.candidates || []).filter(item => item &&
+      typeof item.move === "string" && typeof item.label === "string" && Number.isFinite(item.value?.score)).slice(0, 32)
+      .sort((a, b) => Number(Boolean(b.selected)) - Number(Boolean(a.selected)) || a.value.score - b.value.score);
+  }
+  function pieceElement(code, isChess) {
+    const token = document.createElement(isChess ? "img" : "span");
+    token.className = `${isChess ? "piece" : "disc"}${code[0] === "w" ? " white" : ""}`;
+    token.setAttribute("aria-hidden", "true");
+    if (isChess) {
+      token.src = `/static/family/pieces/${code}.svg`;
+      token.alt = "";
+      token.draggable = false;
+    } else if (code[1] === "k") {
+      const crown = document.createElement("span");
+      crown.className = "crown";
+      crown.textContent = "♛";
+      token.append(crown);
+    }
+    return token;
+  }
+  function returnToGame() {
+    cancelPreview();
+    active.preview = null;
+    active.previewError = null;
+    render();
+    $("board").querySelector('[tabindex="0"]')?.focus({preventScroll: true});
+  }
+  async function showPreview(moves, preview, session) {
     cancelPreview(session);
-    const ticket = session.previewEpoch;
+    const ticket = session.previewEpoch, livePosition = session.position;
+    session.path = [];
     session.previewController = new AbortController;
-    session.preview = {move, label: candidate.label || move, position: null};
+    session.preview = {...preview, position: null};
     session.previewError = null;
     session.previewBusy = true;
-    renderEvidence(session);
+    render(session);
     try {
-      const position = await post("/api/position", [...evidence.moves, move],
-        session.previewController.signal, session);
-      if (ticket !== session.previewEpoch || session.evidence !== evidence) return;
+      const position = await post("/api/position", moves, session.previewController.signal, session);
+      if (ticket !== session.previewEpoch || session.position !== livePosition) return;
       session.preview.position = position;
       session.previewBusy = false;
-      renderEvidence(session);
+      render(session);
     } catch (error) {
       if (ticket !== session.previewEpoch || error.name === "AbortError") return;
       session.previewBusy = false;
-      session.previewError = "This position preview could not be loaded. Select the move to retry. Your game is unchanged.";
-      renderEvidence(session);
+      session.previewError = "This position preview could not be loaded. Select the move to retry or return to your game.";
+      render(session);
     }
+  }
+  function previewCandidate(move, session = active) {
+    const candidate = orderedCandidates(session).find(item => item.move === move);
+    if (!candidate || session.busy) return;
+    return showPreview([...session.evidence.moves, move],
+      {kind: "candidate", move, label: candidate.label || move}, session);
+  }
+  function previewHistory(ply, session = active) {
+    if (session.busy || !session.position || ply < 0 || ply > session.position.moves.length) return;
+    return showPreview(session.position.moves.slice(0, ply),
+      {kind: "history", ply, label: ply ? session.position.labels[ply - 1] : "Initial position"}, session);
+  }
+  function stepPreview(delta) {
+    const preview = active.preview;
+    if (preview?.kind === "history") return previewHistory(preview.ply + delta);
+    const candidates = orderedCandidates();
+    const index = candidates.findIndex(item => item.move === preview?.move) + delta;
+    if (index >= 5) active.allCandidates = true;
+    if (candidates[index]) previewCandidate(candidates[index].move);
   }
   function renderEvidence(session = active) {
     if (session !== active) return;
     $("include-evidence").checked = session.includeEvidence;
     const evidence = session.evidence;
     $("candidate-panel").hidden = !evidence;
-    $("explore-reply").textContent = evidence ? "Compare the engine’s last reply →" : "Explore the engine’s ideas →";
+    $("explore-reply").textContent = evidence ? "Compare the engine’s last reply" : "Explore the engine’s ideas";
     $("evidence-hint").textContent = evidence ?
       "Select a move below to inspect its resulting position. Your game stays exactly where it is." :
       session.includeEvidence ? session.busy ? "The next completed reply will include any available candidate evaluations." :
       "Ready for your next engine reply. Earlier replies cannot be inspected without another search." :
       "Turn this on before your next move. It uses the completed search; exploring a move never starts another one.";
+    renderPreview(session);
     if (!evidence) {
-      $("candidate-preview").hidden = true;
-      $("preview-board").replaceChildren();
       $("candidate-list").replaceChildren();
       return;
     }
@@ -196,8 +231,7 @@
     $("root-evaluation").textContent = `Before the reply: ${scoreLabel(evidence.root_value)}.`;
     const focused = document.activeElement?.dataset.candidate;
     $("candidate-list").replaceChildren();
-    const candidates = evidence.candidates.filter(item => item && typeof item.move === "string" && typeof item.label === "string" && Number.isFinite(item.value?.score)).slice(0, 32)
-      .sort((a, b) => Number(Boolean(b.selected)) - Number(Boolean(a.selected)) || a.value.score - b.value.score);
+    const candidates = orderedCandidates(session);
     const estimateScale = Math.max(...candidates.filter(item => item.value.certainty === "estimate").map(item => Math.abs(item.value.score)), 0);
     const shown = session.allCandidates ? candidates : candidates.slice(0, 5);
     for (const candidate of shown) {
@@ -241,7 +275,10 @@
           ["white", "black"].includes(exact?.winner) ? `${exact.winner === "white" ? "White" : "Black"} wins` : "Outcome reported by the engine";
         button.append(outcome);
       }
-      button.addEventListener("click", () => previewCandidate(candidate.move, session));
+      button.addEventListener("click", () => {
+        previewCandidate(candidate.move, session);
+        if (matchMedia("(max-width: 800px)").matches) document.querySelector(".board-frame").scrollIntoView({block: "start"});
+      });
       $("candidate-list").append(button);
       if (focused === candidate.move) button.focus({preventScroll: true});
     }
@@ -250,15 +287,29 @@
     $("candidate-coverage").textContent = candidates.length ?
       `${shown.length} of ${candidates.length} reported candidates shown${evidence.truncated ? "; the evidence was shortened" : ""}. Select a row to preview it.` :
       "The engine reported no candidate evaluations for this reply. Your game is still ready to play.";
+  }
+  function renderPreview(session) {
     const preview = session.preview;
+    $("board").hidden = Boolean(preview?.position);
+    $("board").setAttribute("aria-disabled", String(Boolean(preview)));
+    $("preview-board").hidden = !preview?.position;
+    document.querySelector(".board-frame").classList.toggle("previewing", Boolean(preview));
     $("candidate-preview").hidden = !preview;
     $("preview-board").replaceChildren();
     $("preview-error").hidden = !session.previewError;
     $("preview-error").textContent = session.previewError || "";
     if (!preview) return;
-    $("preview-title").textContent = `After ${preview.label}`;
+    $("preview-title").textContent = preview.kind === "history" ? `${preview.ply}. ${preview.label}` : `After ${preview.label}`;
+    const candidates = orderedCandidates(session);
+    const index = preview.kind === "history" ? preview.ply : candidates.findIndex(item => item.move === preview.move);
+    const last = preview.kind === "history" ? session.position.moves.length : candidates.length - 1;
+    $("previous-candidate").disabled = index <= 0;
+    $("next-candidate").disabled = index >= last;
+    $("previous-candidate").setAttribute("aria-label", preview.kind === "history" ? "Previous history position" : "Previous candidate");
+    $("next-candidate").setAttribute("aria-label", preview.kind === "history" ? "Next history position" : "Next candidate");
     $("preview-status").textContent = session.previewBusy ? "Loading this position — no search is running." :
-      preview.position ? "Read-only preview. Choose another candidate to compare." : "";
+      preview.position ? "Preview only · your game is unchanged. Return to game to play." :
+      "No preview loaded. Choose an alternative or return to game.";
     $("preview-board").hidden = !preview.position;
     if (!preview.position) return;
     const description = Object.entries(preview.position.pieces).map(([square, piece]) =>
@@ -270,19 +321,12 @@
       const cell = document.createElement("span");
       cell.dataset.previewSquare = square;
       const file = square.charCodeAt(0) - 97, rank = Number(square[1]);
-      cell.className = `square${(file + rank) % 2 === 1 ? " dark" : ""}${preview.position.last_move_path?.includes(square) ? " last" : ""}`;
+      const lastPath = preview.position.last_move_path || [];
+      cell.className = `square${(file + rank) % 2 === 1 ? " dark" : ""}${lastPath.includes(square) ? " last" : ""}${square === lastPath.at(-1) ? " last-to" : square === lastPath[0] ? " last-from" : ""}`;
       cell.setAttribute("aria-hidden", "true");
       const piece = preview.position.pieces[square];
       if (piece) {
-        const token = document.createElement("span");
-        token.className = `${session.game === "chess" ? "piece" : "disc"}${piece[0] === "w" ? " white" : ""}`;
-        if (session.game === "chess") token.textContent = symbols[piece[1]];
-        else if (piece[1] === "k") {
-          const crown = document.createElement("span");
-          crown.className = "crown";
-          crown.textContent = "♛";
-          token.append(crown);
-        }
+        const token = pieceElement(piece, session.game === "chess");
         cell.append(token);
       }
       $("preview-board").append(cell);
@@ -314,7 +358,7 @@
     $("choice-dialog").showModal();
   }
   function selectSquare(square, session = active) {
-    if (session.busy || !session.position || session.position.turn !== "white" || session.position.outcome) return;
+    if (session.preview || session.busy || !session.position || session.position.turn !== "white" || session.position.outcome) return;
     const piece = session.position.pieces[square];
     if (destinations(session).has(square)) {
       session.path.push(square);
@@ -358,6 +402,10 @@
     const outcome = session.position?.outcome;
     $("status").textContent = outcome ? outcome.result === "*" ? "Demo move limit reached" : `Game over · ${outcome.result}` : session.busy ? session.position?.turn === "black" ? "Chipiron is thinking." : "Preparing your position…" : session.position?.turn === "black" ? "Chipiron to move." : session.path.length > 1 ? "Complete your capture." : "Your move.";
     $("message").textContent = outcome ? outcome.reason.replaceAll("_", " ") : session.busy && session.position?.turn === "black" ? "Comparing legal replies. You can switch games while Chipiron searches." : session.path.length ? `Selected ${session.path.join(" → ")}. Choose a marked destination.` : "You play White. Chipiron plays Black.";
+    if (session.preview) {
+      $("status").textContent = `Exploring ${session.preview.label}.`;
+      $("message").textContent = "Read-only position. Your actual game is unchanged.";
+    }
     updateThinking();
     $("elapsed").textContent = session.lastSearch ? `${(session.lastSearch.elapsed_ms / 1e3).toFixed(3)} s` : "—";
     $("response-time").textContent = session.lastSearch ? `${(session.lastSearch.request_ms / 1e3).toFixed(2)} s` : "—";
@@ -394,21 +442,13 @@
       let label = square;
       if (piece) {
         label += ", " + (piece[0] === "w" ? "White " : "Black ") + (isChess ? pieceNames[piece[1]] : piece[1] === "k" ? "king" : "man");
-        const token = document.createElement("span");
-        token.className = (isChess ? "piece" : "disc") + (piece[0] === "w" ? " white" : "");
-        token.setAttribute("aria-hidden", "true");
-        if (isChess) token.textContent = symbols[piece[1]]; else if (piece[1] === "k") {
-          const crown = document.createElement("span");
-          crown.className = "crown";
-          crown.textContent = "♛";
-          token.append(crown);
-        }
+        const token = pieceElement(piece, isChess);
         button.append(token);
       } else label += ", empty";
       if (destinations().has(square)) label += ", legal destination";
       if (lastStep >= 0) label += `, last move ${lastStep === 0 ? "start" : lastStep === lastSquares.length - 1 ? "destination" : "step " + (lastStep + 1)}`;
       button.setAttribute("aria-label", label);
-      button.draggable = Boolean(piece?.startsWith("w") && !session.busy && session.position?.turn === "white" && !outcome);
+      button.draggable = Boolean(piece?.startsWith("w") && !session.preview && !session.busy && session.position?.turn === "white" && !outcome);
       if (index % 8 === 0) {
         const coordinate = document.createElement("span");
         coordinate.className = "coordinate rank";
@@ -430,11 +470,25 @@
     const labels = session.position?.labels || [];
     $("empty-history").hidden = labels.length > 0;
     $("move-count").textContent = `${labels.length} half-moves`;
+    $("history-start").disabled = session.busy || !labels.length;
     for (let i = 0; i < labels.length; i += 2) {
       const row = document.createElement("tr");
-      for (const text of [ String(i / 2 + 1), labels[i], labels[i + 1] || "…" ]) {
+      const number = document.createElement("td");
+      number.textContent = String(i / 2 + 1);
+      row.append(number);
+      for (const ply of [i + 1, i + 2]) {
         const cell = document.createElement("td");
-        cell.textContent = text;
+        if (labels[ply - 1]) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "history-position";
+          button.textContent = labels[ply - 1];
+          button.dataset.historyPly = String(ply);
+          button.disabled = session.busy;
+          button.setAttribute("aria-label", `Preview position after ${ply}. ${labels[ply - 1]}`);
+          button.addEventListener("click", () => previewHistory(ply, session));
+          cell.append(button);
+        } else cell.textContent = "…";
         row.append(cell);
       }
       $("history").append(row);
@@ -491,7 +545,7 @@
   $("include-evidence").addEventListener("change", () => {
     active.includeEvidence = $("include-evidence").checked;
     if (!active.includeEvidence) clearEvidence(active);
-    renderEvidence();
+    render();
   });
   $("explore-reply").addEventListener("click", event => {
     event.preventDefault();
@@ -503,6 +557,16 @@
   $("show-candidates").addEventListener("click", () => {
     active.allCandidates = !active.allCandidates;
     renderEvidence();
+  });
+  $("return-to-game").addEventListener("click", returnToGame);
+  $("previous-candidate").addEventListener("click", () => stepPreview(-1));
+  $("next-candidate").addEventListener("click", () => stepPreview(1));
+  $("history-start").addEventListener("click", () => previewHistory(0));
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && active.preview) {
+      event.preventDefault();
+      returnToGame();
+    }
   });
   $("reset").addEventListener("click", (() => {
     active.lastSearch = null;

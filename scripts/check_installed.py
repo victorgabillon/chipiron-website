@@ -22,12 +22,18 @@ def main():
     for path in (
         "/",
         "/about",
+        "/ecosystem",
         "/healthz",
         "/readyz",
         "/static/main.css",
         "/static/scripts.js",
         "/static/Chipiron.svg",
         "/static/Chipiron-horizontal.svg",
+        "/static/family/brand/wordmark.svg",
+        "/static/family/brand/Parsley.svg",
+        "/static/family/pieces/wn.svg",
+        "/static/family/pieces/bk.svg",
+        "/static/family/fonts/Manrope_700Bold.ttf",
     ):
         response = client.get(path)
         assert response.status_code == 200 and response.data, path

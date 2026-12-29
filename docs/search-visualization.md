@@ -13,13 +13,15 @@ The optional candidate panel is included in the approved W6 production revision.
 It defaults off independently for each game.
 Enabling it before a move retains only the released Recommendation's existing
 root and child values; it never starts a second search. Five candidates appear
-initially, with a button for the bounded remaining list. Selection opens a separate
-read-only board through `/api/position`, using the full pre-reply history plus the
-candidate. The actual board, game history and engine request remain unchanged.
+initially, with a button for the bounded remaining list. Selection shows a read-only position on the main board through `/api/position`,
+using the full pre-reply history plus the candidate. Live input stays blocked until
+Return to game or Escape. Adjacent previous/next controls follow the displayed
+order; recorded-history preview uses the same controls. The actual game history
+and engine request remain unchanged.
 Undo, reset and the next move clear obsolete evidence; switching preserves each
 game's completed evidence and cancels outstanding preview requests.
 
-The next local iteration adds a board-adjacent link to this optional control or
+A board-adjacent link leads to this optional control or
 completed comparison. The played move stays first; alternatives sort by their
 reported White-perspective score, lowest first, with stable ties. This is display
 ordering, not an explanation of the engine's selection rule. A zero-centred bar
