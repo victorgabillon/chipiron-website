@@ -43,6 +43,8 @@ def cloud(*args):
             f"--region={REGION}",
             "--format=json",
             "--quiet",
+            # Cloud Run image import can exceed the ordinary control-plane wait.
+            timeout=300 if args[0] == "deploy" else 120,
         )
         or "null"
     )

@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import stat
+import subprocess
 import warnings
 import zipfile
 
@@ -12,6 +13,7 @@ import pytest
 
 from scripts import release
 from scripts import release_evidence as evidence
+from scripts.release import cloud as cloud_command
 
 COMMIT = "a" * 40
 PREVIOUS_COMMIT = "b" * 40
@@ -58,6 +60,23 @@ def main_run():
         "status": "completed",
         "conclusion": "success",
     }
+
+
+@pytest.mark.parametrize("operation", ["deploy", "services", "revisions"])
+def test_cloud_image_import_wait_is_bounded_and_only_for_deploy(monkeypatch, operation):
+    calls = []
+
+    def command(*args, timeout):
+        calls.append((args, timeout))
+        if operation == "deploy" and timeout < 151:
+            raise subprocess.TimeoutExpired(args, timeout)
+        return '{"status":"ready"}'
+
+    monkeypatch.setattr(release, "command", command)
+    assert cloud_command(operation, release.SERVICE) == {"status": "ready"}
+    assert len(calls) == 1
+    assert calls[0][0][:3] == ("gcloud", "run", operation)
+    assert calls[0][1] == (300 if operation == "deploy" else 120)
 
 
 @pytest.mark.parametrize(
