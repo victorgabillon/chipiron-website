@@ -1,13 +1,16 @@
 # Consumer validation
 
-Run from the website checkout in its approved Python 3.14.6 environment:
+Run from the website checkout in its approved Python 3.14.6 environment.
+For development-only preview changes, start with the seven no-engine cases in
+`tests/test_local_preview.py`; see [the local editing workflow](local-preview.md).
+The full consumer selection remains:
 
 ```sh
 python -m scripts.check_dependencies
 ruff check --no-fix .
 ruff format --check .
 git diff --check
-timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py
+timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py
 timeout 65 node tests/browser-smoke.mjs
 ```
 
