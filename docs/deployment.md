@@ -71,7 +71,9 @@ No step deletes old images or revisions.
 Failed preview/promotion attempts try to restore the captured baseline, while
 refusing unrelated traffic/tag changes. A timed-out gcloud client does not cancel
 its server operation: recovery waits for observed service generation/settlement,
-and records uncertainty if that cannot be established. The executor has a 15-minute
+and records uncertainty if that cannot be established. Image import during deployment
+has a bounded five-minute client wait; other cloud commands retain two minutes.
+The executor has a 15-minute
 limit plus five minutes for recovery. A forced runner loss can still interrupt
 cleanup; the separately armed supervisor still expires an unpromoted preview. Use
 the original preview run ID for Rollback after inspecting the retained
