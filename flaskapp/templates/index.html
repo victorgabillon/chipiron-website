@@ -1,10 +1,10 @@
 {% extends "layout.html" %}
 {% block head %}<script defer src="{{ url_for('static', filename='scripts.js') }}"></script>{% endblock %}
 {% block content %}
-<section class="intro"><div><p class="eyebrow">ONE ENGINE. DIFFERENT GAMES.</p><h1>One engine, two boards.</h1><p class="subtitle">Try one research engine across two different games.</p></div>
+<section class="intro"><div class="intro-copy"><h1>Play. Explore. Understand.</h1><p class="subtitle">One research engine, different games.</p></div>
 <div class="game-switch" role="group" aria-label="Choose a game; each game keeps its own session"><button type="button" data-game="chess" aria-pressed="true">♞ Chess</button><button type="button" data-game="checkers" aria-pressed="false">◉ Checkers</button></div></section>
 <div class="layout">
-<div class="game-feedback">
+<div class="game-feedback"><img class="companion" src="{{ url_for('static', filename='family/brand/Chipiron.svg') }}" alt="" aria-hidden="true">
   <div class="turn-row"><span class="eyebrow" id="mode-label">CHESS</span><span id="thinking" hidden>Searching…</span></div>
   <h2 id="status" role="status" aria-live="polite">Preparing the board…</h2>
   <p id="message" class="story" aria-live="polite">You play White. Chipiron plays Black.</p>
@@ -12,47 +12,33 @@
 </div>
 <section class="board-panel" aria-label="Game board">
   <div class="player"><span class="pip dark" aria-hidden="true"></span><strong>Chipiron · Black</strong><span class="player-detail" id="engine-label">Neural evaluator</span></div>
-  <div id="board" role="group" aria-label="Game board" aria-busy="true"></div>
+  <div class="board-frame"><div id="board" role="group" aria-label="Game board" aria-busy="true"></div><div id="preview-board" role="img" aria-label="Candidate position preview" hidden></div></div>
+  <div id="candidate-preview" hidden><div class="preview-navigation"><button type="button" id="return-to-game">Return to game</button><div class="preview-steppers"><button type="button" id="previous-candidate" aria-label="Previous candidate">‹</button><strong id="preview-title">Position preview</strong><button type="button" id="next-candidate" aria-label="Next candidate">›</button></div></div><p id="preview-status" class="fine" role="status" aria-live="polite"></p><p id="preview-error" class="fine" role="alert" hidden></p></div>
   <div class="player lower"><span class="pip light" aria-hidden="true"></span><strong>You · White</strong><button type="button" class="text-button" id="flip">⇅ Flip board</button></div>
   <p id="last-move" class="last-move" hidden></p>
   <div class="controls"><button type="button" id="undo" disabled>↶ Undo</button><button type="button" id="reset">New game</button><button type="button" id="retry" class="primary" hidden>Retry engine move</button></div>
-  <a class="education-link" id="explore-reply" href="#education-title">Explore the engine’s ideas →</a>
+  <a class="education-link" id="explore-reply" href="#education-title">Explore the engine’s ideas</a>
   <p class="board-help">Click or drag a piece. Arrow keys move focus; Enter selects. Each game keeps its place while this page stays open.</p>
   <noscript><p>This board needs JavaScript to display the server’s legal moves.</p></noscript>
 </section>
 <aside>
-  <section class="inspector" aria-labelledby="search-title"><div class="between"><h3 id="search-title">Last engine move</h3><span class="tag" id="search-state">Awaiting a move</span></div>
-    <dl class="metrics"><div><dt>Search time</dt><dd id="elapsed">—</dd></div><div><dt>Engine response</dt><dd id="response-time">—</dd></div></dl>
-    <details id="search-explanation"><summary>What do these times mean?</summary>
-      <p class="fine" id="search-detail">Search time measures move selection. Engine response also includes preparing the position, setting up the player and returning its result. It excludes browser network time.</p>
-      <p class="fine">Branch limit: <span id="limit">500</span>. This is a stopping threshold, not a count of completed work. This adapter does not report explored branches or a principal variation.</p>
-      <a class="guide-link" href="https://algorhino-anemone.readthedocs.io/en/latest/docs/concepts.html">How Anemone searches ↗</a>
-    </details>
-  </section>
   <section class="education" aria-labelledby="education-title">
-    <div class="between"><h3 id="education-title">Explore the engine’s ideas</h3><span class="tag">Optional</span></div>
-    <label class="evidence-opt-in"><input type="checkbox" id="include-evidence"> <span>Show the engine’s estimates with its next replies</span></label>
+    <div class="between"><h3 id="education-title"><img class="section-mascot" src="{{ url_for('static', filename='family/brand/Anemone.svg') }}" alt=""> Move explorer</h3><span class="tag">Optional</span></div>
+    <label class="evidence-opt-in"><input type="checkbox" id="include-evidence" aria-label="Show the engine’s estimates with its next replies"> <span>Include estimates</span></label>
     <p class="fine" id="evidence-hint">Turn this on before your next move. It uses the completed search; exploring a move never starts another one.</p>
-    <details id="candidate-panel" hidden>
+    <details id="candidate-panel" open hidden>
       <summary>What else did Chipiron consider?</summary>
       <p class="fine" id="candidate-context"></p>
-      <p class="evaluation-key"><strong>Lower for Chipiron · higher for you</strong><span>You play White. Chipiron plays Black. All scores use White’s perspective.</span></p>
-      <p class="fine">Played first · alternatives by score, lowest first.</p>
+      <p class="evaluation-key"><img class="section-mascot" src="{{ url_for('static', filename='family/brand/Coral.svg') }}" alt=""><span><strong>White’s score</strong> · lower favours Black, higher favours White.</span></p>
       <p class="fine" id="evaluation-scale"></p>
-      <p class="fine" id="root-evaluation" hidden></p>
       <div class="comparison-key" aria-hidden="true"><span>← Black</span><span>0</span><span>White →</span></div>
       <p class="fine" id="comparison-scale">Relative estimate scale · not win probabilities.</p>
-      <div class="candidate-heading"><span>Evaluated move · select to preview</span><span>Reported value</span></div>
+      <div class="candidate-heading"><span>Played first · then lowest score</span><span>Reported value</span></div>
       <div id="candidate-list" role="group" aria-label="Evaluated candidate moves"></div>
       <button type="button" class="text-button" id="show-candidates" hidden>Show more evaluated moves</button>
       <p class="fine" id="candidate-coverage"></p>
-      <div id="candidate-preview" hidden>
-        <div class="between"><h4 id="preview-title">Position preview</h4><span class="tag">Your game is unchanged</span></div>
-        <p id="preview-status" class="fine" role="status" aria-live="polite"></p>
-        <div id="preview-board" role="img" aria-label="Candidate position preview"></div>
-        <p id="preview-error" class="fine" role="alert" hidden></p>
-      </div>
       <details class="evaluation-notes"><summary>How to read these estimates</summary>
+      <p class="fine" id="root-evaluation" hidden></p>
         <p>Bars compare estimates around zero, scaled to the largest absolute estimate in this reported set, including moves behind “Show all”. The scale changes between positions. A zero score alone does not prove a draw. Proven results are labelled separately and are not plotted as estimates.</p>
         <p>The played move stays first; other moves are ordered by their reported score, lowest first. This is a display order, not a reconstruction of the engine’s decision rule. Equal scores keep their original order.</p>
         <p>Chipiron plays Black, so lower estimates generally favour its side. These are the engine’s current assessments of the reported continuations, not every legal move. A missing move has no reported evaluation; it is not necessarily worse.</p>
@@ -62,11 +48,20 @@
       </details>
     </details>
   </section>
-  <section class="history" aria-labelledby="history-title"><div class="between"><h3 id="history-title">Move history</h3><span class="fine" id="move-count">0 moves</span></div>
+  <section class="inspector" aria-labelledby="search-title"><div class="between"><h3 id="search-title">Last engine move</h3><span class="tag" id="search-state">Awaiting a move</span></div>
+    <dl class="metrics"><div><dt>Search time</dt><dd id="elapsed">—</dd></div><div><dt>Engine response</dt><dd id="response-time">—</dd></div></dl>
+    <details id="search-explanation"><summary>What do these times mean?</summary>
+      <p class="fine" id="search-detail">Search time measures move selection. Engine response also includes preparing the position, setting up the player and returning its result. It excludes browser network time.</p>
+      <p class="fine">Branch limit: <span id="limit">500</span>. This is a stopping threshold, not a count of completed work. This adapter does not report explored branches or a principal variation.</p>
+      <a class="guide-link" href="https://algorhino-anemone.readthedocs.io/en/latest/docs/concepts.html">How Anemone searches ↗</a>
+    </details>
+  </section>
+  <details class="history"><summary id="history-title">Move history <span class="fine" id="move-count">0 moves</span></summary>
+    <button type="button" class="text-button" id="history-start" disabled>Initial position</button>
     <table><thead><tr><th scope="col">#</th><th scope="col">White</th><th scope="col">Black</th></tr></thead><tbody id="history"></tbody></table>
     <p id="empty-history" class="fine">Your first move starts the game.</p>
-  </section>
-  <details><summary>Rules &amp; limits</summary><p id="rules">Standard chess. Available threefold-repetition and 50-move draws are automatically claimed. Full move history is preserved.</p><p>One search per instance, a 500-branch stopping threshold, and a 20-second wall limit. Games stop at 512 half-moves; that limit is an interruption, not a rules draw.</p></details>
+  </details>
+  <details><summary><img class="section-mascot" src="{{ url_for('static', filename='family/brand/Atomheart.svg') }}" alt=""> Rules &amp; limits</summary><p id="rules">Standard chess. Available threefold-repetition and 50-move draws are automatically claimed. Full move history is preserved.</p><p>One search per instance, a 500-branch stopping threshold, and a 20-second wall limit. Games stop at 512 half-moves; that limit is an interruption, not a rules draw.</p></details>
   <details><summary>An opening idea</summary><p><strong>Editorial example:</strong> after 1. e4 f5 2. exf5 d5, Black’s c8 bishop attacks the pawn on f5 along the opened diagonal. This explains a recorded position from the old public demo; it is not an explanation generated by the current search.</p></details>
 </aside>
 </div>

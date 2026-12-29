@@ -1,0 +1,800 @@
+{
+  "status": "passed",
+  "captured_at": "2026-12-29T14:30:50.305Z",
+  "mode": "local source Gunicorn and installed official released engine; two genuine replies; no fixtures",
+  "base_commit": "073571ed0d54438879a8e532a3f6b03b5e3d2e01",
+  "identity": {
+    "backend": "Linux CPU; Python chess boards",
+    "engine_release": "https://github.com/victorgabillon/chipiron/releases/tag/v0.3.0",
+    "engine_version": "0.3.0",
+    "engine_wheel_sha256": "ece7c27059481ccc686c0ed1d28436a36c3108b379b59f66519cf677ed9d2301",
+    "model_id": "VictorGabillon/chipiron/prelu_no_bug@aca176fab32ff2d2e560b68b9bba07687ba08618",
+    "revision": "local",
+    "tablebases": "disabled; no Syzygy files packaged",
+    "website_commit": "073571ed0d54438879a8e532a3f6b03b5e3d2e01"
+  },
+  "uncommitted_source": true,
+  "source_hashes": {
+    "flaskapp/static/scripts.js": "1d3f64ac26cdd3a0dcef630de2b7deb95fd3ddfadcfe70b57e8d50d1bbaa26c5",
+    "flaskapp/static/main.css": "eb594483d733166e2066c530b0d8384614480dc6a7c5ad32780ce6eeb4672963",
+    "flaskapp/templates/index.html": "c50e1a8db6d2355be70d07ff603c9b3b34c94df03d9aa94357b7bf9c566f509b"
+  },
+  "measurements": [
+    {
+      "game": "chess",
+      "device": "desktop",
+      "width": 1265,
+      "height": 1352,
+      "candidateBottom": 784.359375,
+      "returnBottom": 772
+    },
+    {
+      "game": "chess",
+      "device": "phone",
+      "width": 360,
+      "height": 2288,
+      "candidateBottom": 1371.46875,
+      "returnBottom": 393.96875
+    },
+    {
+      "game": "checkers",
+      "device": "desktop",
+      "width": 1265,
+      "height": 1352,
+      "candidateBottom": 784.359375,
+      "returnBottom": 772
+    },
+    {
+      "game": "checkers",
+      "device": "phone",
+      "width": 360,
+      "height": 2286,
+      "candidateBottom": 1369.46875,
+      "returnBottom": 393.96875
+    }
+  ],
+  "screenshots": {
+    "family-chess-desktop.png": "b72040b118fdf547085e387d2f1b2af8681a9d53314f15d207b61f337c913c1a",
+    "family-chess-phone.png": "55a6222244119ac165f3da11d496be8d6457bd6d550259b4287d3640eb1b4406",
+    "family-checkers-desktop.png": "4c21aa0541e46191f180a7a66e967219161a7fdf7bc1fb98aedace18f7f561a0",
+    "family-checkers-phone.png": "79e86c167cbe3e975d6175749343a96bd2443e25e445746134136f0a4c343c65"
+  },
+  "replies": [
+    {
+      "game": "chess",
+      "labels": [
+        "e4",
+        "e5"
+      ],
+      "last_move_path": [
+        "e7",
+        "e5"
+      ],
+      "legal_moves": [
+        {
+          "label": "Nh3",
+          "name": "g1h3",
+          "path": [
+            "g1",
+            "h3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Nf3",
+          "name": "g1f3",
+          "path": [
+            "g1",
+            "f3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Ne2",
+          "name": "g1e2",
+          "path": [
+            "g1",
+            "e2"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Ba6",
+          "name": "f1a6",
+          "path": [
+            "f1",
+            "a6"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Bb5",
+          "name": "f1b5",
+          "path": [
+            "f1",
+            "b5"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Bc4",
+          "name": "f1c4",
+          "path": [
+            "f1",
+            "c4"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Bd3",
+          "name": "f1d3",
+          "path": [
+            "f1",
+            "d3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Be2",
+          "name": "f1e2",
+          "path": [
+            "f1",
+            "e2"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Ke2",
+          "name": "e1e2",
+          "path": [
+            "e1",
+            "e2"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Qh5",
+          "name": "d1h5",
+          "path": [
+            "d1",
+            "h5"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Qg4",
+          "name": "d1g4",
+          "path": [
+            "d1",
+            "g4"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Qf3",
+          "name": "d1f3",
+          "path": [
+            "d1",
+            "f3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Qe2",
+          "name": "d1e2",
+          "path": [
+            "d1",
+            "e2"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Nc3",
+          "name": "b1c3",
+          "path": [
+            "b1",
+            "c3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "Na3",
+          "name": "b1a3",
+          "path": [
+            "b1",
+            "a3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "h3",
+          "name": "h2h3",
+          "path": [
+            "h2",
+            "h3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "g3",
+          "name": "g2g3",
+          "path": [
+            "g2",
+            "g3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "f3",
+          "name": "f2f3",
+          "path": [
+            "f2",
+            "f3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "d3",
+          "name": "d2d3",
+          "path": [
+            "d2",
+            "d3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "c3",
+          "name": "c2c3",
+          "path": [
+            "c2",
+            "c3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "b3",
+          "name": "b2b3",
+          "path": [
+            "b2",
+            "b3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "a3",
+          "name": "a2a3",
+          "path": [
+            "a2",
+            "a3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "h4",
+          "name": "h2h4",
+          "path": [
+            "h2",
+            "h4"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "g4",
+          "name": "g2g4",
+          "path": [
+            "g2",
+            "g4"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "f4",
+          "name": "f2f4",
+          "path": [
+            "f2",
+            "f4"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "d4",
+          "name": "d2d4",
+          "path": [
+            "d2",
+            "d4"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "c4",
+          "name": "c2c4",
+          "path": [
+            "c2",
+            "c4"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "b4",
+          "name": "b2b4",
+          "path": [
+            "b2",
+            "b4"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "a4",
+          "name": "a2a4",
+          "path": [
+            "a2",
+            "a4"
+          ],
+          "promotion": null
+        }
+      ],
+      "moves": [
+        "e2e4",
+        "e7e5"
+      ],
+      "notation": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+      "outcome": null,
+      "pieces": {
+        "a1": "wr",
+        "a2": "wp",
+        "a7": "bp",
+        "a8": "br",
+        "b1": "wn",
+        "b2": "wp",
+        "b7": "bp",
+        "b8": "bn",
+        "c1": "wb",
+        "c2": "wp",
+        "c7": "bp",
+        "c8": "bb",
+        "d1": "wq",
+        "d2": "wp",
+        "d7": "bp",
+        "d8": "bq",
+        "e1": "wk",
+        "e4": "wp",
+        "e5": "bp",
+        "e8": "bk",
+        "f1": "wb",
+        "f2": "wp",
+        "f7": "bp",
+        "f8": "bb",
+        "g1": "wn",
+        "g2": "wp",
+        "g7": "bp",
+        "g8": "bn",
+        "h1": "wr",
+        "h2": "wp",
+        "h7": "bp",
+        "h8": "br"
+      },
+      "search": {
+        "cpu_ms": 330.43,
+        "elapsed_ms": 139.72,
+        "evidence": {
+          "candidates": [
+            {
+              "label": "e5",
+              "move": "e7e5",
+              "selected": true,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.032604966964746206
+              }
+            },
+            {
+              "label": "Nh6",
+              "move": "g8h6",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.3090886802587793
+              }
+            },
+            {
+              "label": "Nf6",
+              "move": "g8f6",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.0583492013435432
+              }
+            },
+            {
+              "label": "Nc6",
+              "move": "b8c6",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.14252381169268655
+              }
+            },
+            {
+              "label": "Na6",
+              "move": "b8a6",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.2791741816304717
+              }
+            },
+            {
+              "label": "h6",
+              "move": "h7h6",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.18384207968971628
+              }
+            },
+            {
+              "label": "g6",
+              "move": "g7g6",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.18623379431572779
+              }
+            },
+            {
+              "label": "f6",
+              "move": "f7f6",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.32582807866721636
+              }
+            },
+            {
+              "label": "e6",
+              "move": "e7e6",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.059985024191596154
+              }
+            },
+            {
+              "label": "d6",
+              "move": "d7d6",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.08455822785932023
+              }
+            },
+            {
+              "label": "c6",
+              "move": "c7c6",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.11844445256849308
+              }
+            },
+            {
+              "label": "b6",
+              "move": "b7b6",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.21299262557829815
+              }
+            },
+            {
+              "label": "a6",
+              "move": "a7a6",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.11594790452156428
+              }
+            },
+            {
+              "label": "h5",
+              "move": "h7h5",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.09831124740766171
+              }
+            },
+            {
+              "label": "g5",
+              "move": "g7g5",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.19303480176757162
+              }
+            },
+            {
+              "label": "f5",
+              "move": "f7f5",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.3411326740522722
+              }
+            },
+            {
+              "label": "d5",
+              "move": "d7d5",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.21798801640107157
+              }
+            },
+            {
+              "label": "c5",
+              "move": "c7c5",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.08641251263008201
+              }
+            },
+            {
+              "label": "b5",
+              "move": "b7b5",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.4346057816096992
+              }
+            },
+            {
+              "label": "a5",
+              "move": "a7a5",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0.1259578789630205
+              }
+            }
+          ],
+          "game": "chess",
+          "moves": [
+            "e2e4"
+          ],
+          "perspective": "white",
+          "root_value": {
+            "certainty": "estimate",
+            "score": 0.032604966964746206
+          },
+          "scale": "neural_estimate",
+          "schema_version": 1,
+          "serialization_ms": 0.152,
+          "source": "released_recommendation",
+          "truncated": false
+        },
+        "imports_ms": 858.6185320018558,
+        "move": "e7e5",
+        "request_ms": 1249.29,
+        "setup_ms": 91,
+        "tree_branch_limit": 500,
+        "validation_ms": 1.21,
+        "worker_ms": 330.68,
+        "worker_peak_rss_bytes": 274505728
+      },
+      "turn": "white"
+    },
+    {
+      "game": "checkers",
+      "labels": [
+        "c3\u2013d4",
+        "h6\u2013g5"
+      ],
+      "last_move_path": [
+        "h6",
+        "g5"
+      ],
+      "legal_moves": [
+        {
+          "label": "a3\u2013b4",
+          "name": "11-15",
+          "path": [
+            "a3",
+            "b4"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "d4\u2013e5",
+          "name": "14-17",
+          "path": [
+            "d4",
+            "e5"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "d4\u2013c5",
+          "name": "14-18",
+          "path": [
+            "d4",
+            "c5"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "d2\u2013c3",
+          "name": "6-10",
+          "path": [
+            "d2",
+            "c3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "b2\u2013c3",
+          "name": "7-10",
+          "path": [
+            "b2",
+            "c3"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "g3\u2013h4",
+          "name": "8-12",
+          "path": [
+            "g3",
+            "h4"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "g3\u2013f4",
+          "name": "8-13",
+          "path": [
+            "g3",
+            "f4"
+          ],
+          "promotion": null
+        },
+        {
+          "label": "e3\u2013f4",
+          "name": "9-13",
+          "path": [
+            "e3",
+            "f4"
+          ],
+          "promotion": null
+        }
+      ],
+      "moves": [
+        "10-14",
+        "20-16"
+      ],
+      "notation": "W;ply=0;W=1,2,3,4,5,6,7,8,9,10,12,15;B=17,22,23,24,25,26,27,28,29,30,31,32",
+      "outcome": null,
+      "pieces": {
+        "a1": "wm",
+        "a3": "wm",
+        "a7": "bm",
+        "b2": "wm",
+        "b6": "bm",
+        "b8": "bm",
+        "c1": "wm",
+        "c7": "bm",
+        "d2": "wm",
+        "d4": "wm",
+        "d6": "bm",
+        "d8": "bm",
+        "e1": "wm",
+        "e3": "wm",
+        "e7": "bm",
+        "f2": "wm",
+        "f6": "bm",
+        "f8": "bm",
+        "g1": "wm",
+        "g3": "wm",
+        "g5": "bm",
+        "g7": "bm",
+        "h2": "wm",
+        "h8": "bm"
+      },
+      "search": {
+        "cpu_ms": 314.57,
+        "elapsed_ms": 189.3,
+        "evidence": {
+          "candidates": [
+            {
+              "label": "h6\u2013g5",
+              "move": "20-16",
+              "selected": true,
+              "value": {
+                "certainty": "estimate",
+                "score": 0
+              }
+            },
+            {
+              "label": "f6\u2013g5",
+              "move": "21-16",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0
+              }
+            },
+            {
+              "label": "f6\u2013e5",
+              "move": "21-17",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0
+              }
+            },
+            {
+              "label": "d6\u2013e5",
+              "move": "22-17",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0
+              }
+            },
+            {
+              "label": "d6\u2013c5",
+              "move": "22-18",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0
+              }
+            },
+            {
+              "label": "b6\u2013c5",
+              "move": "23-18",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0
+              }
+            },
+            {
+              "label": "b6\u2013a5",
+              "move": "23-19",
+              "selected": false,
+              "value": {
+                "certainty": "estimate",
+                "score": 0
+              }
+            }
+          ],
+          "game": "checkers",
+          "moves": [
+            "10-14"
+          ],
+          "perspective": "white",
+          "root_value": {
+            "certainty": "estimate",
+            "score": 0
+          },
+          "scale": "material",
+          "schema_version": 1,
+          "serialization_ms": 0.071,
+          "source": "released_recommendation",
+          "truncated": false
+        },
+        "imports_ms": 0,
+        "move": "20-16",
+        "request_ms": 315.76,
+        "setup_ms": 20.53,
+        "tree_branch_limit": 500,
+        "validation_ms": 1.07,
+        "worker_ms": 315.43,
+        "worker_peak_rss_bytes": 274702336
+      },
+      "turn": "white"
+    }
+  ]
+}

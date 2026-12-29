@@ -10,13 +10,14 @@
   {% block head %}{% endblock %}
 </head>
 <body>
+  <a class="skip-link" href="#content">Skip to content</a>
   <header class="site-header"><div class="bar">
     <a class="brand" href="/" aria-label="Chipiron home">
-      <img src="{{ url_for('static', filename='Chipiron-horizontal.svg') }}" width="184" height="46" alt="Chipiron">
+      <img src="{{ url_for('static', filename='family/brand/wordmark.svg') }}" width="184" height="46" alt="Chipiron">
     </a>
-    <nav aria-label="Main navigation"><a href="/">Play</a><a href="/about">About the engine</a></nav>
+    <nav aria-label="Main navigation"><a href="/" {% if request.path == "/" %}aria-current="page"{% endif %}>Play</a><a href="/about" {% if request.path == "/about" %}aria-current="page"{% endif %}>Learn</a><a href="/ecosystem" {% if request.path == "/ecosystem" %}aria-current="page"{% endif %}>Ecosystem</a></nav>
   </div></header>
-  <main>{% block content %}{% endblock %}</main>
+  <main id="content" tabindex="-1">{% block content %}{% endblock %}</main>
   <footer><span>Open source. Real moves. Visible limits.</span><a href="{{ identity.engine_release }}">Chipiron {{ identity.engine_version }} ↗</a></footer>
 </body>
 </html>

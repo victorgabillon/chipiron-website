@@ -18,6 +18,7 @@ def test_assets_and_identity(app):
     for path in [
         "/",
         "/about",
+        "/ecosystem",
         "/healthz",
         "/readyz",
         "/version",
@@ -25,11 +26,20 @@ def test_assets_and_identity(app):
         "/static/scripts.js",
     ]:
         assert client.get(path).status_code == 200
-    for path in ("/static/Chipiron.svg", "/static/Chipiron-horizontal.svg"):
+    for path in ("/static/Chipiron.svg", "/static/family/brand/wordmark.svg"):
         asset = client.get(path)
         assert asset.status_code == 200 and asset.mimetype == "image/svg+xml"
         for page in ("/", "/about"):
             assert path.encode() in client.get(page).data
+    for game_color in ("w", "b"):
+        for piece in "pnrbqk":
+            asset = client.get(f"/static/family/pieces/{game_color}{piece}.svg")
+            assert asset.status_code == 200 and asset.mimetype == "image/svg+xml"
+    for mascot in ("Chipiron", "Anemone", "Coral", "Atomheart", "Valanga", "Parsley"):
+        path = f"/static/family/brand/{mascot}.svg"
+        assert client.get(path).status_code == 200
+        assert path.encode() in client.get("/ecosystem").data
+    assert client.get("/static/family/fonts/DMSans_400Regular.ttf").status_code == 200
     identity = client.get("/version").json
     assert identity["engine_version"] == ENGINE_VERSION
     assert identity["model_id"].endswith("@aca176fab32ff2d2e560b68b9bba07687ba08618")

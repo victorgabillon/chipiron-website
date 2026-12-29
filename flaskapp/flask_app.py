@@ -23,6 +23,10 @@ def create_app(config: dict | None = None) -> Flask:
     def about():
         return render_template("about.html", identity=identity)
 
+    @app.get("/ecosystem")
+    def ecosystem():
+        return render_template("ecosystem.html", identity=identity)
+
     @app.get("/healthz")
     def health():
         return jsonify(status="ok")
