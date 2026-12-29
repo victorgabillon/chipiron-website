@@ -11,6 +11,7 @@ COPY flaskapp/__init__.py flaskapp/flask_app.py flaskapp/games.py flaskapp/ident
 COPY flaskapp/templates /app/flaskapp/templates
 COPY flaskapp/static/Chipiron.svg flaskapp/static/Chipiron-horizontal.svg /app/flaskapp/static/
 COPY flaskapp/static/main.css flaskapp/static/scripts.js /app/flaskapp/static/
+COPY flaskapp/static/family /app/flaskapp/static/family
 COPY flaskapp/models /app/flaskapp/models
 COPY gunicorn.conf.py /app/gunicorn.conf.py
 ARG WEBSITE_COMMIT

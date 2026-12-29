@@ -17,6 +17,7 @@ def check(
     cloud_concurrent=False,
     engine_version=None,
     evidence=False,
+    family_assets=False,
 ):
     def request(path, data=None):
         req = urllib.request.Request(
@@ -31,12 +32,32 @@ def check(
                     ("/api/", "/version")
                 ) else raw
         except urllib.error.HTTPError as error:
-            return error.code, json.loads(error.read())
+            raw = error.read()
+            return error.code, json.loads(raw) if path.startswith(("/api/", "/version")) else raw
 
     first_http_ms = None
     # Public Cloud Run reserves some z-ending paths. Local readiness/hash checks
     # remain in check_container/check_installed; real replies prove readiness here.
-    for path in ("/", "/about", "/static/main.css", "/static/scripts.js"):
+    paths = ["/", "/about", "/static/main.css", "/static/scripts.js"]
+    if family_assets:
+        paths += ["/ecosystem", "/static/family/brand/wordmark.svg"]
+        paths += [
+            f"/static/family/brand/{mascot}.svg"
+            for mascot in ("Chipiron", "Anemone", "Coral", "Atomheart", "Valanga", "Parsley")
+        ]
+        paths += [
+            f"/static/family/pieces/{color}{piece}.svg" for color in "wb" for piece in "pnrbqk"
+        ]
+        paths += [
+            f"/static/family/fonts/{font}.ttf"
+            for font in (
+                "Manrope_700Bold",
+                "DMSans_400Regular",
+                "DMSans_700Bold",
+                "DMMono_400Regular",
+            )
+        ]
+    for path in paths:
         started = time.monotonic()
         status, content = request(path)
         if first_http_ms is None:
@@ -101,6 +122,7 @@ def check(
         assert status == 200 and recovered == identity
     return {
         "identity": identity,
+        "assets_checked": paths,
         "first_http_ms": first_http_ms,
         "samples": samples,
         "concurrent_statuses": statuses,
@@ -113,6 +135,9 @@ if __name__ == "__main__":
     parser.add_argument("commit")
     parser.add_argument("--concurrent", action="store_true")
     parser.add_argument("--evidence", action="store_true", help="Require W6 recommendation values")
+    parser.add_argument(
+        "--family-assets", action="store_true", help="Require family artwork and fonts"
+    )
     parser.add_argument(
         "--cloud-concurrent", action="store_true", help="Two instances may both reply"
     )
@@ -129,6 +154,7 @@ if __name__ == "__main__":
                 cloud_concurrent=args.cloud_concurrent,
                 engine_version=args.engine_version,
                 evidence=args.evidence,
+                family_assets=args.family_assets,
             ),
             indent=2,
         )

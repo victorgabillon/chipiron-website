@@ -9,6 +9,7 @@
 !flaskapp/identity.py
 !flaskapp/search.py
 !flaskapp/search_worker.py
+!flaskapp/evidence.py
 !flaskapp/templates/
 !flaskapp/templates/*.html
 !flaskapp/static/
@@ -16,6 +17,8 @@
 !flaskapp/static/Chipiron-horizontal.svg
 !flaskapp/static/main.css
 !flaskapp/static/scripts.js
+!flaskapp/static/family/
+!flaskapp/static/family/**
 !flaskapp/models/
 !flaskapp/models/prelu_no_bug/
 !flaskapp/models/prelu_no_bug/*

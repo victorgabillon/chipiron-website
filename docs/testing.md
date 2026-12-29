@@ -69,6 +69,9 @@ This checks assets, model verification and genuine legal replies for both games,
 including the subprocess import path. No `PYTHONPATH`, editable install or sibling
 source checkout is needed. [Container checks](deployment.md) additionally prove
 first moves with the network disabled and the actual non-root production command.
+They also require the family artwork, every chess piece and each font family over
+HTTP from the built image. The public rollback probe keeps this asset check opt-in
+so that a retained pre-redesign revision can still be restored and verified.
 
 ## Updating dependencies
 
