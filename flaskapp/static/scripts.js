@@ -144,13 +144,17 @@
       .sort((a, b) => Number(Boolean(b.selected)) - Number(Boolean(a.selected)) || a.value.score - b.value.score);
   }
   function pieceElement(code, isChess) {
-    const token = document.createElement(isChess ? "img" : "span");
+    const token = document.createElement("span");
     token.className = `${isChess ? "piece" : "disc"}${code[0] === "w" ? " white" : ""}`;
     token.setAttribute("aria-hidden", "true");
     if (isChess) {
-      token.src = `/static/family/pieces/${code}.svg`;
-      token.alt = "";
-      token.draggable = false;
+      // Capture the rendered piece for native dragging. Firefox falls back to
+      // a file icon when setDragImage receives the SVG <img> itself.
+      const artwork = document.createElement("img");
+      artwork.src = `/static/family/pieces/${code}.svg`;
+      artwork.alt = "";
+      artwork.draggable = false;
+      token.append(artwork);
     } else if (code[1] === "k") {
       const crown = document.createElement("span");
       crown.className = "crown";
