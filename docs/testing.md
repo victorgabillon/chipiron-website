@@ -39,8 +39,8 @@ timing explanations and 320/1100-pixel
 layouts. Screenshots and receipts go in ignored `work/`. These are UI evidence,
 not engine timing evidence. The test-only fixture routes are never packaged.
 
-Educational regressions additionally cover the board-adjacent discovery link,
-explicit opt-in, selected-move preservation, raw-score ordering with stable ties,
+Educational regressions additionally cover direct opt-in without a new search,
+comparison reopening, selected-move preservation, raw-score ordering with stable ties,
 negative/zero estimate bars, separate terminal/forced outcomes and expanded
 comparison at320px. Position previews remain search-free and game-local. Candidate and recorded-history
 previews share the main board, block live input, and support previous/next, Return

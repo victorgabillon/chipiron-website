@@ -217,7 +217,6 @@
     $("include-evidence").checked = session.includeEvidence;
     const evidence = session.evidence;
     $("candidate-panel").hidden = !evidence;
-    $("explore-reply").textContent = evidence ? "Compare the engine’s last reply" : "Explore the engine’s ideas";
     $("evidence-hint").textContent = evidence ?
       "Select a move below to inspect its resulting position. Your game stays exactly where it is." :
       session.includeEvidence ? session.busy ? "The next completed reply will include any available candidate evaluations." :
@@ -560,13 +559,6 @@
     const budget = Number($("search-budget").value);
     if (!active.busy && searchBudgets[active.game].includes(budget)) active.searchBudget = budget;
     render();
-  });
-  $("explore-reply").addEventListener("click", event => {
-    event.preventDefault();
-    const target = active.evidence ? $("candidate-panel").querySelector("summary") : $("include-evidence");
-    if (active.evidence) $("candidate-panel").open = true;
-    target.scrollIntoView({block: "center"});
-    target.focus({preventScroll: true});
   });
   $("show-candidates").addEventListener("click", () => {
     active.allCandidates = !active.allCandidates;

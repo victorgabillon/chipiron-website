@@ -319,7 +319,7 @@ h1 {
   color: white;
   border-color: var(--green);
 }
-.board-help,.fine {
+.fine {
   font-size: 12px;
   color: var(--muted);
   line-height: 1.6;
@@ -336,9 +336,6 @@ h1 {
 .game-switch button[data-thinking=true]::after {
   content: " ···";
   color: var(--green);
-}
-.board-help {
-  max-width: 48em;
 }
 .turn-row,.between {
   display: flex;
@@ -603,15 +600,6 @@ dialog h2 {
   border-top: 1px solid var(--line);
   padding-top: 17px;
 }
-.education-link {
-  display: inline-block;
-  min-height: 44px;
-  padding: 12px 0 2px;
-  color: var(--green);
-  font-size: 13px;
-  font-weight: 600;
-  text-underline-offset: 3px;
-}
 .evidence-opt-in {
   display: flex;
   align-items: flex-start;
@@ -788,7 +776,7 @@ h1,h2,h3,h4 { font-family: Manrope, sans-serif; font-weight: 700; letter-spacing
 h1 { font-size: clamp(28px,4vw,44px); }
 h2 { font-size: 24px; }
 h3 { font-size: 19px; }
-.fine,.subtitle,.board-help,.board-panel .player,nav,.tag { font-size: 14px; }
+.fine,.subtitle,.board-panel .player,nav,.tag { font-size: 14px; }
 .eyebrow { font-size: 12px; }
 .bar,main,footer { width: min(1180px,94vw); }
 .bar { min-height: 76px; }
@@ -865,7 +853,6 @@ nav a[aria-current=page] { color: var(--green); border-bottom-color: var(--green
 #preview-status { margin-top: 8px; }
 .board-frame.previewing { outline: 3px solid #b94a16; outline-offset: 3px; }
 .controls button { min-height: 44px; font-size: 14px; }
-.board-help { margin-top: 8px; }
 .history-position { background: transparent; border: 0; padding: 8px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .history summary { font-weight: 700; }
 .history #move-count { margin-left: 12px; font-weight: 400; }

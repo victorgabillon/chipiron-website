@@ -339,15 +339,22 @@ try {
     }
     return window.educationFetch(url,options);
   };`);
-  await click('#explore-reply');
-  if (!await evaluate("document.activeElement.id==='include-evidence' && !document.getElementById('include-evidence').checked && window.educationRequests.length===0")) throw Error('Discoverability link changed the opt-in or started a search');
-  checks.push('board-adjacent education link focuses the optional control without enabling it or searching');
+  if (!await evaluate(`!document.querySelector('#explore-reply, .board-help') &&
+    !document.body.textContent.includes('An opening idea') &&
+    document.getElementById('education-title').textContent.includes('Move explorer')`))
+    throw Error('Play page contains obsolete help or lacks the move explorer');
   await click('#include-evidence');
+  if (!await evaluate("document.getElementById('include-evidence').checked && window.educationRequests.length===0"))
+    throw Error('Opting into estimates should only affect the next reply');
+  checks.push('direct opt-in enables estimates without starting another search');
   await move('e2','e4');
   await wait("document.getElementById('move-count').textContent==='2 half-moves' && !document.getElementById('candidate-panel').hidden", "opt-in completed reply exposes labelled candidate evidence fixture");
   if (!await evaluate("window.educationRequests.length===1 && window.educationRequests[0].include_evidence===true")) throw Error("Opt-in flag was not sent exactly once with the move");
-  await click('#explore-reply');
-  if (!await evaluate("document.getElementById('candidate-panel').open && document.activeElement===document.querySelector('#candidate-panel summary')")) throw Error('Reply link did not open and focus the comparison');
+  await click('#candidate-panel summary');
+  if (!await evaluate("!document.getElementById('candidate-panel').open")) throw Error('Cannot close move comparison');
+  await click('#candidate-panel summary');
+  if (!await evaluate("document.getElementById('candidate-panel').open && window.educationRequests.length===1"))
+    throw Error('Reopening the comparison must reuse the completed reply');
   await wait("document.querySelectorAll('.candidate-row').length===5 && !document.getElementById('show-candidates').hidden && document.getElementById('evaluation-scale').textContent.includes('neither pawns nor percentages')", "candidate rows are bounded and neural score scale is explained");
   if (!await evaluate("document.querySelector('[data-certainty=estimate] .candidate-value').textContent.includes('estimate') && document.querySelector('[data-certainty=forced] .candidate-value').textContent.includes('proven continuation') && document.querySelector('.evaluation-notes').textContent.includes('informed guess')")) throw Error('Estimates and proven outcomes are not clearly distinguished');
   checks.push('beginner explanation and evidence certainty distinguish estimates from reported proven outcomes');
