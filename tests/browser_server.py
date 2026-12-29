@@ -6,17 +6,19 @@ from copy import deepcopy
 from werkzeug.serving import make_server
 
 from flaskapp.flask_app import create_app
-from flaskapp.games import CheckersPosition, ChessPosition, build_position
+from flaskapp.games import QUALIFIED_SEARCH_BUDGETS, CheckersPosition, ChessPosition, build_position
 from tests.test_games import state_at
 
 
-def delayed_reply(game, moves, *, include_evidence=False):
+def delayed_reply(game, moves, *, include_evidence=False, search_budget=500):
     time.sleep(0.8)
     move = build_position(game, moves).legal()[0]["name"]
-    return {"move": move, "elapsed_ms": 0, "request_ms": 800, "tree_branch_limit": 500}
+    return {"move": move, "elapsed_ms": 0, "request_ms": 800, "tree_branch_limit": search_budget}
 
 
 if __name__ == "__main__":
+    # Fixture-only second choice proves session/request wiring, not qualification.
+    QUALIFIED_SEARCH_BUDGETS["chess"] = (500, 1000)
     app = create_app({"SEARCH": delayed_reply})
 
     @app.get("/_fixtures/<name>")

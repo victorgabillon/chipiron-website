@@ -15,14 +15,25 @@ import time
 from dataclasses import replace
 
 from flaskapp.evidence import recommendation_evidence
-from flaskapp.games import build_position, validate_request
+from flaskapp.games import (
+    DEFAULT_SEARCH_BUDGET,
+    build_position,
+    validate_request,
+    validate_search_budget,
+)
 from flaskapp.identity import MODEL_DIR, build_identity, verify_model
 
-BRANCH_LIMITS = {"chess": 500, "checkers": 500}
 CPU_SECONDS = 12
 
 
-def recommend(game: str, moves: list[str], *, include_evidence: bool = False) -> dict:
+def recommend(
+    game: str,
+    moves: list[str],
+    *,
+    include_evidence: bool = False,
+    search_budget: int = DEFAULT_SEARCH_BUDGET,
+) -> dict:
+    validate_search_budget(game, search_budget)
     from chipiron.players.player_ids import PlayerConfigTag
     from chipiron.scripts.chipiron_args import ImplementationArgs
 
@@ -53,7 +64,7 @@ def recommend(game: str, moves: list[str], *, include_evidence: bool = False) ->
         master.oracle_evaluation = False
         args.main_move_selector.anemone_args.stopping_criterion = replace(
             args.main_move_selector.anemone_args.stopping_criterion,
-            tree_branch_limit=BRANCH_LIMITS[game],
+            tree_branch_limit=search_budget,
         )
         player = create_chess_player(
             args=args,
@@ -75,7 +86,7 @@ def recommend(game: str, moves: list[str], *, include_evidence: bool = False) ->
         args = PlayerConfigTag.CHECKERS_TREE_PIECECOUNT.get_players_args()
         args.main_move_selector.anemone_args.stopping_criterion = replace(
             args.main_move_selector.anemone_args.stopping_criterion,
-            tree_branch_limit=BRANCH_LIMITS[game],
+            tree_branch_limit=search_budget,
         )
         player = build_checkers_game_player(
             BuildCheckersGamePlayerArgs(
@@ -98,7 +109,7 @@ def recommend(game: str, moves: list[str], *, include_evidence: bool = False) ->
         "elapsed_ms": elapsed_ms,
         "setup_ms": setup_ms,
         "validation_ms": validation_ms,
-        "tree_branch_limit": BRANCH_LIMITS[game],
+        "tree_branch_limit": search_budget,
     }
     if include_evidence:
         try:
@@ -160,18 +171,20 @@ def main() -> None:
         if len(frame) > 32768 or not frame.endswith(b"\n"):
             raise ValueError("Unbounded engine input")
         data = json.loads(frame)
+        if not isinstance(data, dict):
+            raise ValueError("Invalid search request")
+        search_budget = data.pop("search_budget", DEFAULT_SEARCH_BUDGET)
         include_evidence = data.pop("include_evidence", False)
         if not isinstance(include_evidence, bool):
             raise ValueError("Invalid evidence option")
         game, moves = validate_request(data)
+        validate_search_budget(game, search_budget)
         arm_cpu_budget()
         started = time.monotonic()
         cpu_started = time.process_time()
         with contextlib.redirect_stdout(sys.stderr):
-            result = (
-                recommend(game, moves, include_evidence=True)
-                if include_evidence
-                else recommend(game, moves)
+            result = recommend(
+                game, moves, include_evidence=include_evidence, search_budget=search_budget
             )
             # Player/search graphs may contain cycles; retain imports, not trees.
             gc.collect()

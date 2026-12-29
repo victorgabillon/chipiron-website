@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 
 const WebSocketClient = globalThis.WebSocket || require("ws");
 
-const output = path.resolve("work");
+const output = path.resolve(process.env.BROWSER_OUTPUT || "work");
 
 fs.mkdirSync(output, {
   recursive: true
@@ -151,6 +151,8 @@ try {
   await wait("document.querySelectorAll('[data-square]').length===64 && document.getElementById('board').getAttribute('aria-busy')==='false'", "initial board and local assets");
   await wait("document.querySelector('.brand img')?.naturalWidth > 0", "local Chipiron logo loads");
   await evaluate(`window.gameplayRequests=[]; window.initialFetch=window.fetch; window.fetch=(url,options)=>{if(url==='/api/move')window.gameplayRequests.push(JSON.parse(options.body));return window.initialFetch(url,options);}`);
+  if (!await evaluate("document.getElementById('search-budget').value==='500' && document.getElementById('search-budget').options.length===2")) throw Error('Fixture budget choices/default missing');
+  await evaluate("document.getElementById('search-budget').value='1000';document.getElementById('search-budget').dispatchEvent(new Event('change'))");
   await click('[data-square="e2"]');
   await wait("document.querySelector('[data-square=\"e4\"]').classList.contains('destination')", "legal destinations");
   await click('[data-game="chess"]');
@@ -158,6 +160,8 @@ try {
   await evaluate("window.actualNow=performance.now.bind(performance);window.waitingOffset=0;performance.now=()=>window.actualNow()+window.waitingOffset;window.actualInterval=window.setInterval;window.setInterval=(callback,delay)=>{window.thinkingTick=callback;return window.actualInterval(callback,delay);}");
   await click('[data-square="e4"]');
   await wait("document.getElementById('status').textContent==='Chipiron is thinking.'", "thinking state");
+  if (!await evaluate("window.gameplayRequests.at(-1).search_budget===1000 && document.getElementById('search-budget').disabled")) throw Error('Selected budget missing from request or mutable during search');
+  checks.push('fixture-only selected budget reaches HTTP and locks during search');
   const waitingBoard = await evaluate("document.getElementById('board').innerHTML");
   await evaluate("window.waitingOffset=13000;window.thinkingTick()");
   if (!await evaluate("document.getElementById('thinking').textContent==='Waiting 13 s' && document.getElementById('message').textContent.includes('around 15 seconds') && document.getElementById('message').textContent.includes('Undo')")) throw Error('Slow first reply lacks truthful waiting feedback');
@@ -169,6 +173,8 @@ try {
   await wait("document.getElementById('status').textContent==='Chipiron is thinking.' && document.getElementById('move-count').textContent==='1 half-moves'", "selected game preserves an in-flight reply");
   await click('[data-game="checkers"]');
   await wait("document.querySelectorAll('.disc').length===24 && document.getElementById('board').getAttribute('aria-busy')==='false'", "switch loads an independent checkers session");
+  if (!await evaluate("document.getElementById('search-budget').value==='500' && document.getElementById('search-budget').options.length===1 && document.getElementById('search-budget').disabled")) throw Error('Chess budget leaked into checkers');
+  checks.push('checkers retains its separate 500-only budget');
   await new Promise((r => setTimeout(r, 1100)));
   if (!await evaluate("document.getElementById('move-count').textContent==='0 half-moves' && document.querySelectorAll('.disc').length===24 && document.getElementById('elapsed').textContent==='—'")) throw Error("Background chess reply changed checkers");
   checks.push("background chess reply cannot overwrite the visible checkers session");
@@ -177,6 +183,8 @@ try {
 
   await click('[data-game="chess"]');
   await wait("document.getElementById('move-count').textContent==='2 half-moves'", "background chess reply and history are restored");
+  if (!await evaluate("document.getElementById('search-budget').value==='1000' && document.getElementById('limit').textContent==='1000'")) throw Error('Background reply lost its requested budget');
+  checks.push('selected and returned budgets stay with the originating session');
   const chessHistory = await evaluate("document.getElementById('history').textContent");
   await click('[data-game="chess"]');
   if (await evaluate("document.getElementById('history').textContent") !== chessHistory) throw Error("Selected chess reset history");
@@ -202,6 +210,8 @@ try {
   await new Promise((r => setTimeout(r, 1100)));
   if (!await evaluate("document.getElementById('move-count').textContent==='0 half-moves'")) throw Error("Stale reply overwrote reset");
   checks.push("stale reset reply ignored");
+  if (!await evaluate("document.getElementById('search-budget').value==='1000' && document.getElementById('elapsed').textContent==='—'")) throw Error('Reset lost preference or retained stale result');
+  checks.push('reset preserves budget preference and discards stale measured result');
   await move("e2", "e4");
   await wait("document.getElementById('status').textContent==='Chipiron is thinking.'", "slow reply before undo");
   await click("#undo");
@@ -329,15 +339,22 @@ try {
     }
     return window.educationFetch(url,options);
   };`);
-  await click('#explore-reply');
-  if (!await evaluate("document.activeElement.id==='include-evidence' && !document.getElementById('include-evidence').checked && window.educationRequests.length===0")) throw Error('Discoverability link changed the opt-in or started a search');
-  checks.push('board-adjacent education link focuses the optional control without enabling it or searching');
+  if (!await evaluate(`!document.querySelector('#explore-reply, .board-help') &&
+    !document.body.textContent.includes('An opening idea') &&
+    document.getElementById('education-title').textContent.includes('Move explorer')`))
+    throw Error('Play page contains obsolete help or lacks the move explorer');
   await click('#include-evidence');
+  if (!await evaluate("document.getElementById('include-evidence').checked && window.educationRequests.length===0"))
+    throw Error('Opting into estimates should only affect the next reply');
+  checks.push('direct opt-in enables estimates without starting another search');
   await move('e2','e4');
   await wait("document.getElementById('move-count').textContent==='2 half-moves' && !document.getElementById('candidate-panel').hidden", "opt-in completed reply exposes labelled candidate evidence fixture");
   if (!await evaluate("window.educationRequests.length===1 && window.educationRequests[0].include_evidence===true")) throw Error("Opt-in flag was not sent exactly once with the move");
-  await click('#explore-reply');
-  if (!await evaluate("document.getElementById('candidate-panel').open && document.activeElement===document.querySelector('#candidate-panel summary')")) throw Error('Reply link did not open and focus the comparison');
+  await click('#candidate-panel summary');
+  if (!await evaluate("!document.getElementById('candidate-panel').open")) throw Error('Cannot close move comparison');
+  await click('#candidate-panel summary');
+  if (!await evaluate("document.getElementById('candidate-panel').open && window.educationRequests.length===1"))
+    throw Error('Reopening the comparison must reuse the completed reply');
   await wait("document.querySelectorAll('.candidate-row').length===5 && !document.getElementById('show-candidates').hidden && document.getElementById('evaluation-scale').textContent.includes('neither pawns nor percentages')", "candidate rows are bounded and neural score scale is explained");
   if (!await evaluate("document.querySelector('[data-certainty=estimate] .candidate-value').textContent.includes('estimate') && document.querySelector('[data-certainty=forced] .candidate-value').textContent.includes('proven continuation') && document.querySelector('.evaluation-notes').textContent.includes('informed guess')")) throw Error('Estimates and proven outcomes are not clearly distinguished');
   checks.push('beginner explanation and evidence certainty distinguish estimates from reported proven outcomes');

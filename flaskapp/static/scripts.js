@@ -2,6 +2,7 @@
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
+  const searchBudgets = JSON.parse($("search-budget").dataset.budgets);
   const pieceNames = {
     p: "pawn",
     r: "rook",
@@ -14,7 +15,7 @@
   const sessions = Object.fromEntries(["chess", "checkers"].map(game => [game, {
     game, position: null, path: [], flipped: false, busy: false,
     epoch: 0, controller: null, lastSearch: null, error: null, searchStartedAt: null,
-    includeEvidence: false, evidence: null, preview: null, previewError: null,
+    searchBudget: 500, includeEvidence: false, evidence: null, preview: null, previewError: null,
     previewBusy: false, previewController: null, previewEpoch: 0, allCandidates: false
   }]));
   let active = sessions.chess;
@@ -97,7 +98,7 @@
     render(session);
     try {
       const data = await post("/api/move", session.position.moves, signal, session,
-        session.includeEvidence ? {include_evidence: true} : {});
+        {search_budget: session.searchBudget, ...(session.includeEvidence ? {include_evidence: true} : {})});
       if (ticket !== session.epoch) return;
       session.position = data;
       session.lastSearch = data.search;
@@ -216,7 +217,6 @@
     $("include-evidence").checked = session.includeEvidence;
     const evidence = session.evidence;
     $("candidate-panel").hidden = !evidence;
-    $("explore-reply").textContent = evidence ? "Compare the engine’s last reply" : "Explore the engine’s ideas";
     $("evidence-hint").textContent = evidence ?
       "Select a move below to inspect its resulting position. Your game stays exactly where it is." :
       session.includeEvidence ? session.busy ? "The next completed reply will include any available candidate evaluations." :
@@ -402,6 +402,10 @@
     const isChess = session.game === "chess";
     $("mode-label").textContent = isChess ? "CHESS" : "8 × 8 CHECKERS";
     $("engine-label").textContent = isChess ? "Neural evaluator" : "Piece-count evaluator";
+    const budgets = searchBudgets[session.game];
+    $("search-budget").replaceChildren(...budgets.map(budget => new Option(`${budget} branches`, String(budget))));
+    $("search-budget").value = String(session.searchBudget);
+    $("search-budget").disabled = session.busy || budgets.length === 1;
     $("rules").textContent = isChess ? "Standard chess. Available threefold-repetition and 50-move draws are automatically claimed. Full move history is preserved." : "Mandatory captures; full multi-jumps; men move and capture forward; short kings; crowning ends the turn. No repetition or move-count draw adjudication is provided by this adapter.";
     const outcome = session.position?.outcome;
     $("status").textContent = outcome ? outcome.result === "*" ? "Demo move limit reached" : `Game over · ${outcome.result}` : session.busy ? session.position?.turn === "black" ? "Chipiron is thinking." : "Preparing your position…" : session.position?.turn === "black" ? "Chipiron to move." : session.path.length > 1 ? "Complete your capture." : "Your move.";
@@ -551,12 +555,10 @@
     if (!active.includeEvidence) clearEvidence(active);
     render();
   });
-  $("explore-reply").addEventListener("click", event => {
-    event.preventDefault();
-    const target = active.evidence ? $("candidate-panel").querySelector("summary") : $("include-evidence");
-    if (active.evidence) $("candidate-panel").open = true;
-    target.scrollIntoView({block: "center"});
-    target.focus({preventScroll: true});
+  $("search-budget").addEventListener("change", () => {
+    const budget = Number($("search-budget").value);
+    if (!active.busy && searchBudgets[active.game].includes(budget)) active.searchBudget = budget;
+    render();
   });
   $("show-candidates").addEventListener("click", () => {
     active.allCandidates = !active.allCandidates;
