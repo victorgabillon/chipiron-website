@@ -1,9 +1,49 @@
 {% extends "layout.html" %}
 {% block title %}Learn · Chipiron{% endblock %}
 {% block content %}
-<section class="learn-hero"><p class="eyebrow">A SMALL SCIENTIFIC LABORATORY</p><h1>Play a move. Explore a possibility.</h1><p>Chipiron studies how computers make decisions. Try chess or checkers, then compare the alternatives its search evaluated.</p><a class="guide-link" href="/">Play against Chipiron →</a></section>
-<div class="about-layout"><section><h2>How can one engine reason across games?</h2><p>Chipiron explores how a computer can compare possible futures and choose a move. Chess and checkers provide different rules for the same underlying search approach. Play a few moves to try the research in practice; this is a working demonstration, not a finished competitive product.</p>
-<p>Our squid follows several lines of play at once. Each branching arm traces a possible sequence of moves. The dots are positions the engine evaluates, and the orange dot marks its choice.</p>
-<p>The engine examines possible replies, evaluates the positions it reaches and uses those evaluations to guide its search. Chess evaluates positions with a trained neural network. Checkers uses a simpler piece-count evaluation. This demo uses fixed released evaluators; it does not train a model from your moves. The visible timings are measurements from your game; the demo does not yet expose the full search tree or explain why a particular move was chosen.</p><h2>Try a question, not just a score</h2><p>On the Play page, turn on “Show the engine’s estimates” before making a move. After Chipiron replies, select a candidate. The same board shows that alternative without changing your game. Use the arrows to compare, then choose “Return to game”. The played move always keeps its label.</p><p>All scores are from White’s point of view: higher generally favours you, lower favours Chipiron. An estimate is a useful guess, not a promise. Proven outcomes are labelled separately. The engine can miss a good reply, and its numbers do not tell us a complete reason for choosing a move.</p><h2>A small example</h2><p><strong>Editorial example, not a generated explanation:</strong> after 1. e4 f5 2. exf5 d5, Black’s c8 bishop attacks the pawn on f5 along the opened diagonal. This recorded position from the original demo illustrates how a move can change possibilities elsewhere on the board. Candidate previews let you inspect those changes yourself; they do not prove this was the engine’s reasoning.</p><p><a href="/ecosystem">Meet the six projects behind the laboratory →</a></p><details><summary>Architecture, rules and exact limits</summary><h2>One search architecture, two games</h2><p>Chipiron wires game rules from Atomheart to Anemone’s game-independent tree search. Chess uses the released neural preset with the immutable model below. Checkers uses the released CheckersTreePieceCount preset.</p><p>Searches have a 500-branch stopping threshold and run in an isolated CPU worker. The displayed search time measures move selection; the total response also includes preparing the position, setting up the player and returning the result. Each request starts from fresh game and player state. Switching boards preserves each unfinished game while this page stays open.</p><p>Syzygy tablebases are not packaged. The neural chess evaluator remains active; missing or changed model files cause an explicit startup failure.</p><p>Checkers uses Atomheart’s 8×8 short-king variant: men move and capture forward, kings move and capture one diagonal step, captures are mandatory, complete multiple jumps form one move, and crowning ends the turn. Either piece exhaustion or no legal move loses. This adapter does not adjudicate repetition or move-count draws in checkers.</p><p><a href="{{ identity.engine_release }}">Exact engine release ↗</a> · <a href="https://algorhino-anemone.readthedocs.io/en/latest/docs/concepts.html">Anemone search guide ↗</a></p></details></section>
-<section class="build-panel"><h2>This instance</h2><p class="fine">Exact released software and model identity for reproducible play.</p><dl class="build-identity">{% for key, value in identity.items() %}<div><dt>{{ key|replace('_', ' ') }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl><p class="fine">The deployment record binds the final container digest to its Cloud Run revision. An image does not contain its own final digest.</p></section></div>
+<section class="learn-hero">
+  <h1>How Chipiron chooses a move</h1>
+  <p>Play chess or 8×8 checkers against Chipiron. You play White; the engine plays Black. This page explains its search, the scores it reports and the alternatives you can inspect after a reply.</p>
+  <a class="guide-link" href="/">Go to the board →</a>
+</section>
+<div class="about-layout">
+  <section>
+    <h2>Search and evaluation</h2>
+    <p>The engine follows sequences of legal moves and evaluates the positions it reaches. Those evaluations guide its search and help it choose a reply. It examines only part of the possible continuations, so it can miss a better move.</p>
+    <p>Chess uses a trained neural network to evaluate positions. Checkers uses a material score: men count as 1 and kings as 2. These evaluators are fixed; playing here does not train them.</p>
+
+    <h2>Compare alternatives in Move explorer</h2>
+    <p>On the Play page, select <strong>Include estimates</strong> before making your move. After the engine replies, Move explorer shows any candidate evaluations returned by that search. The played move appears first; the other reported moves are ordered by score, lowest first.</p>
+    <p>Select a candidate to preview its resulting position on the board. Use the arrows to compare candidates, then select <strong>Return to game</strong> to continue. These previews leave your game unchanged and do not start another search.</p>
+
+    <h2>Read the scores</h2>
+    <p>Scores use White’s perspective: higher favours White and lower favours Black. Chess uses a learned scale, not pawn values or winning percentages. Checkers reports White’s material minus Black’s. The two scales are different.</p>
+    <p>An <strong>estimate</strong> is a comparison based on the search so far. A zero estimate alone does not establish a draw. A <strong>game-ending result</strong> refers to a finished position; a <strong>proven continuation</strong> means the engine reports a forced outcome. These outcomes have separate labels.</p>
+    <p>The list contains reported evaluations, not necessarily every legal move. A missing move is not necessarily worse. The values and previews do not provide a complete explanation of why the engine chose its reply.</p>
+
+    <h2>Example: an opened diagonal</h2>
+    <p>After <strong>1. e4 f5 2. exf5 d5</strong>, Black’s pawn has left d7. This opens the diagonal from the bishop on c8 through d7 and e6 to White’s pawn on f5.</p>
+    <p>This is a written example of a change you can spot on the board. It is not an explanation generated by the engine or a claim about why it played those moves.</p>
+
+    <h2>Search effort and timing</h2>
+    <p>Both games currently offer a search budget of <strong>500 branches</strong>. This is a stopping threshold, not a search depth, a count of completed work or a playing-strength rating. Higher budgets are not available yet.</p>
+    <p><strong>Search time</strong> measures move selection. <strong>Engine response</strong> also includes preparing the position and player, returning the result and starting the worker when needed. It excludes browser network time. Starting a worker can make a reply take longer.</p>
+
+    <details>
+      <summary>Game rules and technical limits</summary>
+      <p>Chess keeps the full move history and automatically claims available threefold-repetition and 50-move draws. Checkers uses an 8×8 board: men move and capture forwards, kings move one diagonal step, captures are mandatory and multiple jumps must be completed. Crowning ends the turn. A player with no pieces or no legal move loses; this adapter does not adjudicate checkers repetition or move-count draws.</p>
+      <p>Each game stops after 512 half-moves without assigning a draw. Switching games preserves their separate positions while the page stays open.</p>
+      <p>One search is admitted at a time per web worker. Each search has a 20-second wall deadline, including worker startup, with a separate CPU allowance. Process cleanup can add time after a timeout. A busy or timed-out reply can be retried.</p>
+      <p>Atomheart supplies the game rules, Anemone runs the tree search and Chipiron connects them to the players and evaluators. Chess uses the released neural preset and a verified local model. Syzygy tablebases are not included. Checkers uses the released CheckersTreePieceCount preset.</p>
+      <p><a href="{{ identity.engine_release }}">Engine release ↗</a> · <a href="https://algorhino-anemone.readthedocs.io/en/latest/docs/concepts.html">Anemone search documentation ↗</a></p>
+    </details>
+    <p><a href="/ecosystem">How the projects fit together →</a></p>
+  </section>
+  <section class="build-panel">
+    <h2>Software and model</h2>
+    <p class="fine">The versions, model and deployment identifiers reported by this instance.</p>
+    <dl class="build-identity">{% for key, value in identity.items() %}<div><dt>{{ key|replace('_', ' ') }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+    <p class="fine">The deployment record separately identifies the container image used for this revision.</p>
+  </section>
+</div>
 {% endblock %}
