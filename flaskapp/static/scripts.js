@@ -474,6 +474,9 @@
     active.path = [ button.dataset.square ];
     event.dataTransfer.setData("text/plain", button.dataset.square);
     event.dataTransfer.effectAllowed = "move";
+    const piece = button.querySelector(".piece, .disc");
+    const bounds = piece.getBoundingClientRect();
+    event.dataTransfer.setDragImage(piece, bounds.width / 2, bounds.height / 2);
     markDestinations();
   }));
   $("board").addEventListener("dragover", (event => {
