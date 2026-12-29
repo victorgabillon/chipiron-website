@@ -45,7 +45,11 @@ with an intended move. Checkers uses mandatory forward captures for men, short
 kings, complete multi-jumps and crowning that ends the turn. No-move and exhausted
 piece positions lose. Checkers repetition/move-count draws are not adjudicated.
 Both demos stop after 512 half-moves without assigning a draw. Bodies are limited
-to 16 KiB; clients cannot choose a larger search budget or arbitrary starting state.
+to 16 KiB; clients cannot choose arbitrary starting states. The optional
+`search_budget` move-request field accepts integer 500 for either game; omission
+keeps 500. Higher chess budgets remain gated until exact-image qualification.
+The interface names branch thresholds without promising strength, depth or latency.
+See [the budget contract and qualification plan](docs/search-budgets.md).
 
 The responsive board supports click/tap, drag, arrow-key navigation, Enter/Space
 selection, promotion choice, full capture paths, undo, reset and engine retry.

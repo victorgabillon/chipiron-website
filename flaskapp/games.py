@@ -8,10 +8,20 @@ import chess
 
 MAX_HISTORY = 512
 MAX_MOVE_LENGTH = 100
+DEFAULT_SEARCH_BUDGET = 500
+# Deployment gate: extend only after exact-image qualification for that game.
+# Candidate chess tiers 1000/2000/5000/10000 are deliberately not enabled.
+QUALIFIED_SEARCH_BUDGETS = {"chess": (500,), "checkers": (500,)}
 
 
 class InvalidGame(ValueError):
     """The submitted game cannot be replayed legally."""
+
+
+def validate_search_budget(game: str, budget: Any) -> int:
+    if type(budget) is not int or budget not in QUALIFIED_SEARCH_BUDGETS.get(game, ()):
+        raise InvalidGame("search_budget must be an integer enabled for this game.")
+    return budget
 
 
 def validate_request(data: Any) -> tuple[str, list[str]]:

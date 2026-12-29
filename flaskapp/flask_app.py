@@ -3,7 +3,13 @@
 from flask import Flask, jsonify, render_template, request
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge, UnsupportedMediaType
 
-from flaskapp.games import InvalidGame, build_position, validate_request
+from flaskapp.games import (
+    QUALIFIED_SEARCH_BUDGETS,
+    InvalidGame,
+    build_position,
+    validate_request,
+    validate_search_budget,
+)
 from flaskapp.identity import build_identity
 from flaskapp.search import SearchBusy, SearchFailed, search
 
@@ -17,7 +23,9 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.get("/")
     def index():
-        return render_template("index.html", identity=identity)
+        return render_template(
+            "index.html", identity=identity, search_budgets=QUALIFIED_SEARCH_BUDGETS
+        )
 
     @app.get("/about")
     def about():
@@ -49,22 +57,25 @@ def create_app(config: dict | None = None) -> Flask:
     def move():
         data = request.get_json()
         include_evidence = False
+        options = {}
         if isinstance(data, dict):
             data = data.copy()
+            if "search_budget" in data:
+                options["search_budget"] = data.pop("search_budget")
             include_evidence = data.pop("include_evidence", False)
             if not isinstance(include_evidence, bool):
                 raise InvalidGame("include_evidence must be true or false.")
         game, moves = validate_request(data)
+        if "search_budget" in options:
+            validate_search_budget(game, options["search_budget"])
+        if include_evidence:
+            options["include_evidence"] = True
         position = build_position(game, moves)
         if position.response()["outcome"]:
             raise InvalidGame("The game has finished.")
         if position.turn != "black":
             raise InvalidGame("It is White's turn; play a legal move first.")
-        result = (
-            app.config["SEARCH"](game, moves, include_evidence=True)
-            if include_evidence
-            else app.config["SEARCH"](game, moves)
-        )
+        result = app.config["SEARCH"](game, moves, **options)
         position.push(result["move"])
         payload = position.response()
         payload["search"] = result

@@ -10,6 +10,8 @@ import sys
 import threading
 import time
 
+from flaskapp.games import DEFAULT_SEARCH_BUDGET, validate_search_budget
+
 SEARCH_TIMEOUT_SECONDS = 20
 MAX_FRAME_BYTES = 32768
 MAX_WORKER_REQUESTS = 100
@@ -129,9 +131,10 @@ class EngineWorker:
             self._imports_ms = ready.get("imports_ms", 0)
         return child
 
-    def search(self, game, moves, *, include_evidence=False):
+    def search(self, game, moves, *, include_evidence=False, search_budget=DEFAULT_SEARCH_BUDGET):
         if not isinstance(include_evidence, bool):
             raise ValueError("include_evidence must be a boolean")
+        validate_search_budget(game, search_budget)
         with self._lifecycle:
             if not self._slot.acquire(blocking=False):
                 raise SearchBusy("The engine is busy. Please retry shortly.")
@@ -144,7 +147,7 @@ class EngineWorker:
                 self._stop()
             deadline = started + SEARCH_TIMEOUT_SECONDS
             child = self._start(deadline)
-            request = {"game": game, "moves": moves}
+            request = {"game": game, "moves": moves, "search_budget": search_budget}
             if include_evidence:
                 request["include_evidence"] = True
             payload = (json.dumps(request) + "\n").encode()
@@ -160,6 +163,11 @@ class EngineWorker:
             result = self._read(child, deadline)
             if not isinstance(result, dict) or not isinstance(result.get("move"), str):
                 raise ValueError("Malformed engine result")
+            if (
+                type(result.get("tree_branch_limit")) is not int
+                or result["tree_branch_limit"] != search_budget
+            ):
+                raise ValueError("Engine result does not match the requested search budget")
             self._requests += 1
             result["imports_ms"] = self._imports_ms if self._requests == 1 else 0
             result["request_ms"] = round((time.monotonic() - started) * 1000, 2)
@@ -180,8 +188,16 @@ class EngineWorker:
 _worker = EngineWorker()
 
 
-def search(game: str, moves: list[str], *, include_evidence: bool = False) -> dict:
-    return _worker.search(game, moves, include_evidence=include_evidence)
+def search(
+    game: str,
+    moves: list[str],
+    *,
+    include_evidence: bool = False,
+    search_budget: int = DEFAULT_SEARCH_BUDGET,
+) -> dict:
+    return _worker.search(
+        game, moves, include_evidence=include_evidence, search_budget=search_budget
+    )
 
 
 def shutdown():

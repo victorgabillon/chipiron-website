@@ -92,6 +92,41 @@ def test_search_error_contract(app, error, code):
     assert response.json["error"] == str(error)
 
 
+@pytest.mark.parametrize("game", ["chess", "checkers"])
+@pytest.mark.parametrize(
+    "budget", [None, True, False, 500.0, "500", [], {}, -1, 0, 501, 1000, 2000, 5000, 10000]
+)
+def test_unqualified_or_malformed_budget_never_launches_search(app, game, budget):
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("Rejected budget launched a search")
+
+    app.config["SEARCH"] = unexpected
+    response = app.test_client().post(
+        "/api/move", json={"game": game, "moves": [], "search_budget": budget}
+    )
+    assert response.status_code == 400
+    assert "search_budget" in response.json["error"]
+
+
+def test_budget_omission_preserves_callable_and_explicit_budget_is_forwarded(app):
+    calls = []
+
+    def fake_search(game, moves, **options):
+        calls.append((game, moves, options))
+        return {"move": "e7e5", "tree_branch_limit": options.get("search_budget", 500)}
+
+    app.config["SEARCH"] = fake_search
+    client = app.test_client()
+    for options in ({}, {"search_budget": 500}, {"search_budget": 500, "include_evidence": True}):
+        response = client.post("/api/move", json={"moves": ["e2e4"], **options})
+        assert response.status_code == 200
+        assert calls[-1] == ("chess", ["e2e4"], options)
+        assert response.json["search"]["tree_branch_limit"] == 500
+    assert client.post("/api/position", json={"search_budget": 500}).status_code == 400
+    page = client.get("/").data
+    assert b'data-budgets=\'{"checkers": [500], "chess": [500]}\'' in page
+
+
 @pytest.mark.engine
 @pytest.mark.parametrize("game", ["chess", "checkers"])
 def test_released_engine_reply(app, game):

@@ -1,13 +1,16 @@
 """Persistent process ownership, deadlines, cancellation and CPU accounting."""
 
 import importlib
+import json
 import shutil
 import subprocess
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from flaskapp.games import QUALIFIED_SEARCH_BUDGETS, InvalidGame
 from flaskapp.identity import MODEL_DIR, verify_model
 from flaskapp.search import EngineWorker, SearchBusy, SearchFailed
 
@@ -27,7 +30,11 @@ for line in sys.stdin:
     elif request['moves']==['malformed']:
         print('[]',flush=True)
         continue
-    print(json.dumps({'move':'e7e5','evidence_requested':request.get('include_evidence',False)}),flush=True)
+    limit = request['search_budget']
+    if request['moves']==['wrong-budget']:
+        limit += 500
+    print(json.dumps({'move':'e7e5','tree_branch_limit':limit,
+        'evidence_requested':request.get('include_evidence',False)}),flush=True)
 """
 
 
@@ -77,6 +84,133 @@ def test_optional_evidence_uses_same_owned_worker_without_changing_default_frame
     with pytest.raises(ValueError, match="boolean"):
         worker.search("chess", ["e2e4"], include_evidence="true")
     assert len(children) == 1
+
+
+def test_budget_round_trip_and_per_request_reset_use_one_process(owner, monkeypatch):
+    worker, children, _ = owner
+    # Fake process only: this change never qualifies a real engine tier.
+    monkeypatch.setitem(QUALIFIED_SEARCH_BUDGETS, "chess", (500, 1000))
+    assert worker.search("chess", ["e2e4"], search_budget=1000)["tree_branch_limit"] == 1000
+    assert worker.search("chess", ["e2e4"])["tree_branch_limit"] == 500
+    assert len(children) == 1
+    with pytest.raises(InvalidGame, match="search_budget"):
+        worker.search("checkers", [], search_budget=1000)
+    assert len(children) == 1
+
+
+def test_unqualified_budget_refused_before_process_admission(owner):
+    worker, children, _ = owner
+    for budget in (None, True, 500.0, "500", 1000):
+        with pytest.raises(InvalidGame, match="search_budget"):
+            worker.search("chess", [], search_budget=budget)
+    assert children == []
+
+
+def test_mismatched_budget_reply_is_reaped_then_recovers(owner):
+    worker, children, _ = owner
+    with pytest.raises(SearchFailed):
+        worker.search("chess", ["wrong-budget"])
+    assert children[0].poll() is not None
+    assert worker.search("chess", ["e2e4"])["tree_branch_limit"] == 500
+    assert len(children) == 2
+
+
+def test_http_budget_and_evidence_reach_the_owned_process(owner, monkeypatch):
+    from flaskapp.flask_app import create_app
+
+    worker, children, _ = owner
+    monkeypatch.setitem(QUALIFIED_SEARCH_BUDGETS, "chess", (500, 1000))
+    client = create_app({"TESTING": True, "SEARCH": worker.search}).test_client()
+    response = client.post(
+        "/api/move",
+        json={"moves": ["e2e4"], "search_budget": 1000, "include_evidence": True},
+    )
+    assert response.status_code == 200
+    assert response.json["search"]["tree_branch_limit"] == 1000
+    assert response.json["search"]["evidence_requested"] is True
+    assert len(children) == 1
+
+
+@pytest.mark.parametrize("game", ["chess", "checkers"])
+@pytest.mark.parametrize("budget", [None, True, 500.0, "500", 1000, 500])
+def test_worker_ipc_validates_budget_before_fake_recommendation(game, budget):
+    script = """
+from flaskapp import search_worker as w
+w.preload = lambda: None
+w.recommend = lambda *a, **kw: {'move': 'e7e5', 'tree_branch_limit': kw['search_budget']}
+w.main()
+"""
+    result = subprocess.run(
+        [sys.executable, "-u", "-c", script],
+        input=json.dumps({"game": game, "moves": [], "search_budget": budget}) + "\n",
+        capture_output=True,
+        text=True,
+        timeout=3,
+    )
+    frames = [json.loads(line) for line in result.stdout.splitlines()]
+    assert frames[0]["status"] == "ready"
+    if type(budget) is int and budget == 500:
+        assert result.returncode == 0
+        assert frames[1]["tree_branch_limit"] == 500
+    else:
+        assert result.returncode != 0 and len(frames) == 1
+        assert "search_budget" in result.stderr
+
+
+def test_requested_budget_reaches_released_chess_stopping_criterion(monkeypatch):
+    from dataclasses import make_dataclass
+    from types import SimpleNamespace
+
+    from flaskapp import search_worker
+
+    stopping = make_dataclass("Stopping", ["tree_branch_limit"])(500)
+    bundle = make_dataclass("Bundle", ["model_bundle"])(None)
+    board = make_dataclass("Board", ["neural_nets_model_and_architecture"])(bundle)
+    master = SimpleNamespace(board_evaluator=board, oracle_evaluation=True)
+    args = SimpleNamespace(
+        oracle_play=True,
+        main_move_selector=SimpleNamespace(
+            evaluator_args=SimpleNamespace(master_board_evaluator=master),
+            anemone_args=SimpleNamespace(stopping_criterion=stopping),
+        ),
+    )
+    calls = []
+
+    def factory(**options):
+        calls.append(options)
+        return SimpleNamespace(select_move=lambda **kw: SimpleNamespace(recommended_name="e7e5"))
+
+    modules = {
+        "chipiron.players.player_ids": SimpleNamespace(
+            PlayerConfigTag=SimpleNamespace(CHIPIRON=SimpleNamespace(get_players_args=lambda: args))
+        ),
+        "chipiron.scripts.chipiron_args": SimpleNamespace(ImplementationArgs=SimpleNamespace),
+        "chipiron.models.model_bundle": SimpleNamespace(ModelBundleRef=SimpleNamespace),
+        "chipiron.environments.chess.players.factory.factory": SimpleNamespace(
+            create_chess_player=factory
+        ),
+    }
+    for name, value in modules.items():
+        monkeypatch.setitem(sys.modules, name, value)
+    monkeypatch.setattr(search_worker, "build_identity", lambda: None)
+    monkeypatch.setattr(search_worker, "verify_model", lambda: {"weights_file": "fixture"})
+    monkeypatch.setattr(
+        search_worker,
+        "build_position",
+        lambda *_: SimpleNamespace(
+            response=lambda: {"outcome": None},
+            snapshot=lambda: "fixture-state",
+            legal=lambda: [{"name": "e7e5"}],
+        ),
+    )
+    monkeypatch.setitem(QUALIFIED_SEARCH_BUDGETS, "chess", (500, 1000))
+    reply = search_worker.recommend("chess", ["e2e4"], search_budget=1000)
+    assert reply["tree_branch_limit"] == 1000
+    assert (
+        calls[0]["args"].main_move_selector.anemone_args.stopping_criterion.tree_branch_limit
+        == 1000
+    )
+    assert calls[0]["args"].oracle_play is False and master.oracle_evaluation is False
 
 
 def test_concurrent_refusal_and_expired_child_is_killed_and_reaped(owner, monkeypatch):
