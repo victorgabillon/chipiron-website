@@ -87,6 +87,7 @@ while True:
                     commit,
                     "--concurrent",
                     "--evidence",
+                    "--family-assets",
                     input=script,
                 )
             )

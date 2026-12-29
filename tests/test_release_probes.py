@@ -9,13 +9,17 @@ import pytest
 from scripts import check_service, monitor_release
 
 
-def http_fixture(monkeypatch, *, illegal=False):
+def http_fixture(monkeypatch, *, illegal=False, missing_asset=None):
     class Response(io.BytesIO):
         status = 200
 
     def request(req, timeout):
         path = req.full_url.removeprefix("https://fixture.run.app")
         body = json.loads(req.data) if req.data else {}
+        if path == missing_asset:
+            raise urllib.error.HTTPError(
+                req.full_url, 404, "missing asset", {}, io.BytesIO(b"<html>Not Found</html>")
+            )
         if path in ("/healthz", "/readyz"):
             raise urllib.error.HTTPError(req.full_url, 404, "reserved edge path", {}, io.BytesIO())
         if path == "/version":
@@ -108,3 +112,20 @@ def test_evidence_qualification_is_explicit_and_preserves_old_production_probe(m
     assert all(sample["evidence"]["perspective"] == "white" for sample in observed["samples"])
     ordinary = check_service.check("https://fixture.run.app", "fixture")
     assert all("evidence" not in sample for sample in ordinary["samples"])
+
+
+@pytest.mark.parametrize(
+    "missing_asset",
+    [
+        "/static/family/brand/wordmark.svg",
+        "/static/family/pieces/bn.svg",
+        "/static/family/fonts/Manrope_700Bold.ttf",
+    ],
+)
+def test_container_requires_family_assets_without_breaking_legacy_rollback(
+    monkeypatch, missing_asset
+):
+    http_fixture(monkeypatch, missing_asset=missing_asset)
+    with pytest.raises(AssertionError, match=missing_asset):
+        check_service.check("https://fixture.run.app", "fixture", family_assets=True)
+    assert check_service.check("https://fixture.run.app", "fixture")["samples"]
