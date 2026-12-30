@@ -10,7 +10,7 @@ python -m scripts.check_dependencies
 ruff check --no-fix .
 ruff format --check .
 git diff --check
-timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py
+timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py tests/test_build_cache.py tests/test_phase_timings.py
 timeout 65 node tests/browser-smoke.mjs
 ```
 
@@ -146,6 +146,15 @@ revision and every uncompressed layer digest against the tested container
 receipt. The small archive-verification receipt is retained separately from the
 large image archive so an operator can review it without downloading the image.
 The publisher must repeat archive verification before loading/pushing those bytes.
+
+Cache/timing changes start with `tests/test_build_cache.py`,
+`tests/test_phase_timings.py` and `tests/test_release.py`: tiny deterministic
+fixtures cover input invalidation, protected-main writes, partial/corrupt/link
+refusal, unchanged final-image gates, timer failure/redaction, streaming-process
+failure cleanup and manual-run release refusal. They execute no real Docker,
+engine, installation or cloud operation. Hosted CI must then establish actual
+cold/warm behavior through the full checks. See the
+[cache and measurement contract](publication-speed.md#implemented-invalidation-and-trust-contract).
 
 See [response-time analysis](response-time.md) for the distinction between
 selection and full engine response, and the persistent import-worker lifecycle.

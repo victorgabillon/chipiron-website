@@ -9,6 +9,7 @@ import zipfile
 from pathlib import Path
 
 from scripts.check_image_archive import require, verify_archive
+from scripts.phase_timings import measure
 
 REPO = "victorgabillon/chipiron-website"
 REPO_ID = 1012656153
@@ -153,17 +154,18 @@ def artifact(run, name, destination, allowed, required, max_bytes):
     require(item["workflow_run"]["head_sha"] == run["head_sha"], "Artifact source mismatch")
     archive = destination.with_suffix(".zip")
     archive.parent.mkdir(parents=True, exist_ok=True)
-    with archive.open("xb") as out:
+    with measure("artifact_download", bytes=item["size_in_bytes"]), archive.open("xb") as out:
         subprocess.run(
             ["gh", "api", f"repos/{REPO}/actions/artifacts/{item['id']}/zip"],
             stdout=out,
             check=True,
             timeout=240,
         )
-    with archive.open("rb") as source:
+    with measure("artifact_checksum"), archive.open("rb") as source:
         digest = hashlib.file_digest(source, "sha256").hexdigest()
-    require("sha256:" + digest == item["digest"], "GitHub artifact checksum mismatch")
-    extract_artifact(archive, destination, allowed, required, max_bytes)
+        require("sha256:" + digest == item["digest"], "GitHub artifact checksum mismatch")
+    with measure("artifact_extract"):
+        extract_artifact(archive, destination, allowed, required, max_bytes)
     return {"id": item["id"], "name": name, "digest": item["digest"]}
 
 
@@ -186,6 +188,9 @@ def prepare(operation, run_id, directory):
                 "package-receipt.json",
                 "package-wheel.sha256",
                 "image-archive-receipt.json",
+                "phase-timings.jsonl",
+                "cache-receipt.json",
+                "build-progress.jsonl",
             ],
             [
                 "container-receipt.json",
@@ -204,9 +209,12 @@ def prepare(operation, run_id, directory):
             ["image.tar.gz", "image.tar.gz.sha256"],
             2 * 1024**3,
         )
-        verification = verify_archive(
-            large / "image.tar.gz", large / "image.tar.gz.sha256", small / "container-receipt.json"
-        )
+        with measure("release_archive_verify"):
+            verification = verify_archive(
+                large / "image.tar.gz",
+                large / "image.tar.gz.sha256",
+                small / "container-receipt.json",
+            )
         recorded = json.loads((small / "image-archive-receipt.json").read_text())
         require(
             verification == recorded and recorded["website_commit"] == commit,
@@ -248,7 +256,7 @@ def prepare(operation, run_id, directory):
                 run,
                 f"release-{run_id}-{run['run_attempt']}",
                 location,
-                ["release.json"],
+                ["release.json", "phase-timings.jsonl"],
                 ["release.json"],
                 1024 * 1024,
             )

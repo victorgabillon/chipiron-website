@@ -33,6 +33,7 @@ jobs:
       WEBSITE_DEPLOYMENT_ENABLED: ${{ vars.WEBSITE_DEPLOYMENT_ENABLED }}
       RELEASE_OPERATION: ${{ inputs.operation }}
       SOURCE_RUN_ID: ${{ inputs.run_id }}
+      PHASE_TIMINGS_FILE: work/release/phase-timings.jsonl
     steps:
       - name: Set temporary registry configuration
         run: printf 'DOCKER_CONFIG=%s/website-docker-auth\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -73,7 +74,9 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-${{ github.run_id }}-${{ github.run_attempt }}
-          path: work/release/release.json
+          path: |
+            work/release/release.json
+            work/release/phase-timings.jsonl
           retention-days: 90
           if-no-files-found: warn
       - name: Remove this job's ephemeral Docker authentication

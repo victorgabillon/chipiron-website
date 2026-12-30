@@ -3,10 +3,12 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Full read-only warm-cache qualification; release evidence still requires push.
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: website-checks-${{ github.ref }}
+  group: website-checks-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   consumer:
@@ -22,37 +24,64 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      - name: Hash-verified Linux CPU dependencies
+      - name: Resolve exact cache keys and existing Docker capability
+        id: cache-contract
+        run: python -m scripts.build_cache keys
+      - name: Restore locked wheel downloads
+        id: wheels
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: /tmp/website-wheels
+          key: ${{ steps.cache-contract.outputs.wheel_key }}
+      - name: Hash-verified Linux CPU downloads and installation
+        env:
+          WHEEL_KEY: ${{ steps.cache-contract.outputs.wheel_key }}
+          WHEEL_MATCHED_KEY: ${{ steps.wheels.outputs.cache-matched-key }}
         run: |
-          python -m pip download --only-binary=:all: --require-hashes -r requirements-dev.lock -d /tmp/website-wheels
-          python -m pip install --no-index --find-links=/tmp/website-wheels --require-hashes -r requirements-dev.lock
+          python -m scripts.build_cache wheels
+          python -m scripts.phase_timings dependency_download -- python -m pip download --only-binary=:all: --require-hashes -r requirements-dev.lock -d /tmp/website-wheels
+          python -m scripts.build_cache wheels
+          python -m scripts.phase_timings dependency_install -- python -m pip install --no-index --find-links=/tmp/website-wheels --require-hashes -r requirements-dev.lock
           python -m pip check
-          python -m scripts.check_dependencies
+          python -m scripts.phase_timings dependency_verify -- python -m scripts.check_dependencies
       - name: Rules, HTTP routes, released engine and refusal boundaries
         run: |
           ruff check --no-fix .
           ruff format --check .
           git diff --check
-          timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py
+          python -m scripts.phase_timings consumer_checks -- timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py tests/test_build_cache.py tests/test_phase_timings.py
       - name: Installed wheel, assets, model and real engine without source imports
         run: |
-          python -c "from setuptools.build_meta import build_wheel; build_wheel('work/dist')"
+          python -m scripts.phase_timings wheel_build -- python -c "from setuptools.build_meta import build_wheel; build_wheel('work/dist')"
           sha256sum work/dist/*.whl > work/package-wheel.sha256
-          python -m pip install --no-deps --force-reinstall work/dist/*.whl
+          python -m scripts.phase_timings wheel_install -- python -m pip install --no-deps --force-reinstall work/dist/*.whl
+          WEBSITE_CHECKOUT="$PWD"
           cd /tmp
-          WEBSITE_COMMIT="$GITHUB_SHA" timeout 60 python -I "$GITHUB_WORKSPACE/scripts/check_installed.py" > "$GITHUB_WORKSPACE/work/package-receipt.json"
+          PHASE_TIMINGS_FILE="$GITHUB_WORKSPACE/work/phase-timings.jsonl" WEBSITE_COMMIT="$GITHUB_SHA" python "$WEBSITE_CHECKOUT/scripts/phase_timings.py" installed_check -- timeout 60 python -I "$GITHUB_WORKSPACE/scripts/check_installed.py" > "$GITHUB_WORKSPACE/work/package-receipt.json"
       - name: Browser controls, races and responsive layout
-        run: timeout 65 node tests/browser-smoke.mjs
-      - name: Build once and test the production command offline
-        run: |
-          docker build --build-context wheels=/tmp/website-wheels --build-arg WEBSITE_COMMIT="$GITHUB_SHA" -f Dockerfile.web -t "chipiron-website:$GITHUB_SHA" .
-          timeout 150 python scripts/check_container.py "chipiron-website:$GITHUB_SHA"
+        run: python -m scripts.phase_timings browser_check -- timeout 65 node tests/browser-smoke.mjs
+      - name: Restore exact compatible Docker layers
+        id: layers
+        if: steps.cache-contract.outputs.layer_enabled == 'true'
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: /tmp/website-build-cache
+          key: ${{ steps.cache-contract.outputs.layer_key }}
+      - name: Build the final image once with the existing default builder
+        env:
+          WHEEL_MATCHED_KEY: ${{ steps.wheels.outputs.cache-matched-key }}
+          LAYER_KEY: ${{ steps.cache-contract.outputs.layer_key }}
+          LAYER_MATCHED_KEY: ${{ steps.layers.outputs.cache-matched-key }}
+          LAYER_ENABLED: ${{ steps.cache-contract.outputs.layer_enabled }}
+        run: python -m scripts.build_cache build
+      - name: Test the actual production command offline
+        run: python -m scripts.phase_timings container_check -- timeout 150 python scripts/check_container.py "chipiron-website:$GITHUB_SHA"
       - name: Preserve the tested main image for explicit later publication
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         run: |
-          docker image save "chipiron-website:$GITHUB_SHA" | gzip > work/image.tar.gz
-          sha256sum work/image.tar.gz > work/image.tar.gz.sha256
-          python scripts/check_image_archive.py work/image.tar.gz work/image.tar.gz.sha256 work/container-receipt.json > work/image-archive-receipt.json
+          python -m scripts.phase_timings save-archive "chipiron-website:$GITHUB_SHA" work/image.tar.gz
+          python -m scripts.phase_timings archive_checksum -- sha256sum work/image.tar.gz > work/image.tar.gz.sha256
+          python -m scripts.phase_timings archive_verify -- python scripts/check_image_archive.py work/image.tar.gz work/image.tar.gz.sha256 work/container-receipt.json > work/image-archive-receipt.json
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
@@ -63,6 +92,19 @@ jobs:
           retention-days: 7
           compression-level: 0
           if-no-files-found: error
+      # Only a qualified protected-main push may seed these immutable exact keys.
+      - name: Save verified wheel downloads
+        if: success() && steps.cache-contract.outputs.can_save == 'true' && steps.wheels.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: /tmp/website-wheels
+          key: ${{ steps.cache-contract.outputs.wheel_key }}
+      - name: Save qualified compatible layers
+        if: success() && steps.cache-contract.outputs.can_save == 'true' && steps.cache-contract.outputs.layer_enabled == 'true' && steps.layers.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: /tmp/website-build-cache
+          key: ${{ steps.cache-contract.outputs.layer_key }}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
@@ -74,5 +116,8 @@ jobs:
             work/package-receipt.json
             work/package-wheel.sha256
             work/image-archive-receipt.json
+            work/phase-timings.jsonl
+            work/cache-receipt.json
+            work/build-progress.jsonl
           retention-days: 7
           if-no-files-found: warn
