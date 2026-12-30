@@ -86,3 +86,48 @@ Smallest proposed first stage (not authorized or executed by this change):
 Only successful exact-image evidence can justify adding an enabled choice. Legal
 replies alone establish neither playing strength nor a latency guarantee. Publishing,
 image loading, real runs and deployment remain separate authorized steps.
+
+## Prepared local stage, 30 December 2026 — not executed
+
+The three [full legal histories](review/search-budget-histories.json) are now fixed:
+one ply after e4, the original script's 15-ply developed position, and a 57-ply
+reduced-material position with eight pieces. All replay from the standard start,
+leave Black to move and have no terminal or automatically claimed draw outcome.
+The reduced position is a deterministic legality fixture, not a representative
+strength benchmark. Its FEN is audit metadata; the public request still sends the
+complete move history. The supplied shell script remains unchanged and unexecuted.
+
+Preparation pins the existing Python 3.14.6 environment, installed Chipiron 0.3.0,
+Atomheart 0.3.2, Torch 2.16.0+cpu, the locked wheel identities, all installed
+distribution versions and verified `prelu_no_bug` model-file hashes. The private
+preparation receipt also records exact website source hashes and import paths.
+No evaluator was run, and no package was installed or substituted for this preparation.
+
+The next admission request should use at most **240 cumulative command seconds**
+including preparation, failures and cleanup, one CPU/numerical thread, a 2 GiB
+process-tree RSS ceiling and 16 MiB additional retained output. This is a smaller
+proposed **local source / installed-engine** stage than the older 360-second image
+proposal above. It has not been admitted or launched. Earlier Morpion/UI check
+history and earlier search-budget fixture attempts remain separate preserved
+receipts; neither is real higher-budget qualification.
+
+Before launch, prepare and hash the exact non-production candidate and harness.
+The only candidate search change is a chess allowlist of `(500, 1000)` through the
+existing HTTP → owner → worker contract. Keep that delta out of the website's
+production source gate, and refuse cloud/production execution. Do not patch only
+`BRANCH_LIMITS`, bypass HTTP validation, change seed/model or raise the unchanged
+12-second CPU, 20-second owner deadline and one-search admission limits.
+
+The matrix remains at most 12 genuine responses: fresh and warm for each fixed
+history/budget pair. Reserve cleanup time before every launch and stop without a
+qualification claim if the complete matrix cannot fit. Record requested/returned
+threshold, legal move, identity, all failures, worker lifecycle, import/worker/
+owner/HTTP timing, per-job CPU and lifetime RSS. Reuse matching refusal, session,
+timeout and reaping evidence only after source/dependency/selection reconciliation;
+retain any required additional fault/recovery checks inside the same allocation.
+No automatic retry, percentile, playing-strength or completed-branch claim follows.
+
+This local stage cannot enable a public 1000 control. A later exact-image gate,
+including genuine HTTP responses and production refusal/recovery/session checks,
+remains necessary. The current website and preview stay 500-only for both games;
+2000/5000/10000 remain outside this proposed stage.

@@ -155,7 +155,11 @@ Workflows compilation, service-scoped IAM, observation and guarded tag retiremen
 are verified during authorized setup; offline checks do not prove cloud execution.
 
 Human Morpion checks use released Atomheart rules without a search. Browser checks
-cover keyboard lines, save/restore, replay numbering, demonstrated provenance and
-stale-request cancellation. Final installed/container qualification also requires
-its page, packaged assets and rules endpoint; old public rollback probes opt in
-with `--morpion` only when the target supports it.
+cover on-board keyboard and touch choices, nonoverlapping 44px handles for row,
+diagonal, crossing and five-line practice positions, orange-dot confirmation,
+5T/5D save isolation, replay numbering, demonstrated provenance and stale-request
+cancellation. For a Morpion-only source edit, `BROWSER_SCOPE=morpion` runs just
+that section of the existing browser check and labels the receipt as partial;
+ordinary CI still runs the full selection. Final installed/container qualification
+also requires its page, packaged assets and both variants; old public rollback
+probes opt in with `--morpion` (5T) or `--morpion-5d` (both) only when supported.

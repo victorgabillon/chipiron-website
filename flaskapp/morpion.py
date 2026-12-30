@@ -15,6 +15,7 @@ DYNAMICS = MorpionDynamics()
 ADMISSION = BoundedSemaphore(1)
 RULES_VERSION = version("atomheart")
 DIRECTION_NAMES = ("Horizontal", "Vertical", "Rising diagonal", "Falling diagonal")
+VARIANTS = {"5T": Variant.TOUCHING_5T, "5D": Variant.DISJOINT_5D}
 
 
 def geometry(action):
@@ -30,8 +31,11 @@ def geometry(action):
 
 
 def position(data):
-    if not isinstance(data, dict) or set(data) != {"moves"}:
-        raise InvalidGame("Send an object containing only moves.")
+    if not isinstance(data, dict) or set(data) not in ({"moves"}, {"moves", "variant"}):
+        raise InvalidGame("Send moves and, optionally, a 5T or 5D variant.")
+    variant = data.get("variant", "5T")
+    if not isinstance(variant, str) or variant not in VARIANTS:
+        raise InvalidGame("Choose the supported Morpion variant 5T or 5D.")
     moves = data["moves"]
     if not isinstance(moves, list) or len(moves) > MAX_MOVES:
         raise InvalidGame(f"This web demonstration supports at most {MAX_MOVES} moves.")
@@ -48,7 +52,7 @@ def position(data):
     if not ADMISSION.acquire(blocking=False):
         raise SearchBusy("A Morpion position is being checked. Try again shortly.")
     try:
-        state = initial_state(Variant.TOUCHING_5T)
+        state = initial_state(VARIANTS[variant])
         original = sorted(state.points)
         for index, action in enumerate(moves):
             try:
@@ -59,7 +63,7 @@ def position(data):
         return {
             "schema": 1,
             "game": "morpion",
-            "variant": "5T",
+            "variant": variant,
             "rules": f"Atomheart {RULES_VERSION}",
             "original": original,
             "points": sorted(state.points),

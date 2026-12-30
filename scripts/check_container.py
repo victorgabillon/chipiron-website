@@ -89,6 +89,7 @@ while True:
                     "--evidence",
                     "--family-assets",
                     "--morpion",
+                    "--morpion-5d",
                     input=script,
                 )
             )

@@ -43,6 +43,13 @@ def main():
         assert response.status_code == 200 and response.data, path
     morpion = client.post("/api/morpion/position", json={"moves": []})
     assert morpion.status_code == 200 and morpion.json["legal_count"] == 28
+    disjoint = client.post("/api/morpion/position", json={"moves": [], "variant": "5D"})
+    assert disjoint.status_code == 200 and disjoint.json["variant"] == "5D"
+    assert disjoint.json["legal_count"] == 28
+    move = disjoint.json["legal_moves"][0]["action"]
+    moved = client.post("/api/morpion/position", json={"moves": [move], "variant": "5D"})
+    assert moved.status_code == 200 and moved.json["variant"] == "5D"
+    assert len(moved.json["points"]) == 37
     sample = client.get("/static/morpion-example.json").json
     final = client.post("/api/morpion/position", json={"moves": sample["moves"]})
     assert final.status_code == 200 and final.json["terminal"] and len(final.json["points"]) == 120
