@@ -2,7 +2,7 @@
 {% block head %}<script defer src="{{ url_for('static', filename='scripts.js') }}"></script>{% endblock %}
 {% block content %}
 <section class="intro"><div class="intro-copy"><h1>Play. Explore. Understand.</h1><p class="subtitle">One research engine, different games.</p></div>
-<div class="game-switch" role="group" aria-label="Choose a game; each game keeps its own session"><button type="button" data-game="chess" aria-pressed="true">♞ Chess</button><button type="button" data-game="checkers" aria-pressed="false">◉ Checkers</button><a class="morpion-game-link" href="/morpion">Morpion · solo ↗</a></div></section>
+<div class="game-switch" role="group" aria-label="Choose a game; each game keeps its own session"><button type="button" data-game="chess" aria-pressed="true">♞ Chess</button><button type="button" data-game="checkers" aria-pressed="false">◉ Checkers</button><a class="morpion-game-link" href="/morpion">Morpion · solo</a></div></section>
 <div class="layout">
 <div class="game-feedback"><img class="companion" src="{{ url_for('static', filename='family/brand/Chipiron.svg') }}" alt="" aria-hidden="true">
   <div class="turn-row"><span class="eyebrow" id="mode-label">CHESS</span><span id="thinking" hidden>Searching…</span></div>
@@ -11,7 +11,7 @@
   <p id="error" role="alert" hidden></p>
 </div>
 <section class="board-panel" aria-label="Game board">
-  <div class="player"><span class="pip dark" aria-hidden="true"></span><strong>Chipiron · Black</strong><span class="player-detail" id="engine-label">Neural evaluator</span></div>
+  <div class="player"><span class="pip dark" aria-hidden="true"></span><strong>Chipiron · Black</strong></div>
   <div class="board-frame"><div id="board" role="group" aria-label="Game board" aria-description="Use the arrow keys to move between squares. Press Enter to select." aria-busy="true"></div><div id="preview-board" role="img" aria-label="Candidate position preview" hidden></div></div>
   <div id="candidate-preview" hidden><div class="preview-navigation"><button type="button" id="return-to-game">Return to game</button><div class="preview-steppers"><button type="button" id="previous-candidate" aria-label="Previous candidate">‹</button><strong id="preview-title">Position preview</strong><button type="button" id="next-candidate" aria-label="Next candidate">›</button></div></div><p id="preview-status" class="fine" role="status" aria-live="polite"></p><p id="preview-error" class="fine" role="alert" hidden></p></div>
   <div class="player lower"><span class="pip light" aria-hidden="true"></span><strong>You · White</strong><button type="button" class="text-button" id="flip">⇅ Flip board</button></div>

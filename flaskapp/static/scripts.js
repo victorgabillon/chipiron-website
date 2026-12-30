@@ -401,7 +401,6 @@
     $("undo").disabled = !session.position?.moves.length;
     const isChess = session.game === "chess";
     $("mode-label").textContent = isChess ? "CHESS" : "8 × 8 CHECKERS";
-    $("engine-label").textContent = isChess ? "Neural evaluator" : "Piece-count evaluator";
     const budgets = searchBudgets[session.game];
     $("search-budget").replaceChildren(...budgets.map(budget => new Option(`${budget} branches`, String(budget))));
     $("search-budget").value = String(session.searchBudget);
