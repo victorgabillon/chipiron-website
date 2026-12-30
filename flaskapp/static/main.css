@@ -917,4 +917,4 @@ nav a[aria-current=page], nav a[aria-current=location] { color: var(--green); bo
 
 @media(max-width:560px){.bar{justify-content:center;gap:8px;flex-wrap:wrap}.bar nav{width:100%;justify-content:center;gap:20px}.bar .brand img{width:140px}}
 
-.play-mode-label{display:block;margin-bottom:1rem;font-size:.85rem}.play-mode-label select{display:block;max-width:100%;margin-top:.35rem}#stop-search{border-color:var(--coral,#ca654d)}
+.play-mode-label{display:block;margin-bottom:1rem;font-size:.85rem}.play-mode-label select{display:block;width:100%;max-width:100%;min-height:44px;margin-top:.35rem;padding:.5rem .65rem;font:inherit;font-size:1rem;color:inherit;background:#fffdf7;border:1px solid #b8c8bd;border-radius:10px}#stop-search{border-color:var(--coral,#ca654d)}

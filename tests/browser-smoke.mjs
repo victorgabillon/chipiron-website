@@ -551,6 +551,7 @@ try {
     });
     const size = await evaluate("({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight})");
     if (size.width > width) throw Error(`${name} overflows: ${size.width}`);
+    if (!await evaluate("document.getElementById('play-mode').getBoundingClientRect().height>=44")) throw Error(`${name} player selector has a small touch target`);
     const shot = await send("Page.captureScreenshot", {
       format: "png",
       captureBeyondViewport: true,
