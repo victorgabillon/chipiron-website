@@ -18,6 +18,7 @@ def check(
     engine_version=None,
     evidence=False,
     family_assets=False,
+    morpion=False,
 ):
     def request(path, data=None):
         req = urllib.request.Request(
@@ -57,12 +58,26 @@ def check(
                 "DMMono_400Regular",
             )
         ]
+    if morpion:
+        paths += [
+            "/morpion",
+            "/static/morpion.js",
+            "/static/morpion.css",
+            "/static/morpion-example.json",
+        ]
     for path in paths:
         started = time.monotonic()
         status, content = request(path)
         if first_http_ms is None:
             first_http_ms = round((time.monotonic() - started) * 1000, 2)
         assert status == 200 and content, (path, status)
+    if morpion:
+        code, initial = request("/api/morpion/position", {"moves": []})
+        assert code == 200 and initial["legal_count"] == 28 and len(initial["points"]) == 36
+        code, moved = request(
+            "/api/morpion/position", {"moves": [initial["legal_moves"][0]["action"]]}
+        )
+        assert code == 200 and len(moved["points"]) == 37
     _, identity = request("/version")
     assert identity["website_commit"] == expected_commit, identity
     if engine_version is not None:
@@ -134,6 +149,9 @@ if __name__ == "__main__":
     parser.add_argument("url")
     parser.add_argument("commit")
     parser.add_argument("--concurrent", action="store_true")
+    parser.add_argument(
+        "--morpion", action="store_true", help="Require the human 5T page and rules"
+    )
     parser.add_argument("--evidence", action="store_true", help="Require W6 recommendation values")
     parser.add_argument(
         "--family-assets", action="store_true", help="Require family artwork and fonts"
@@ -155,6 +173,7 @@ if __name__ == "__main__":
                 engine_version=args.engine_version,
                 evidence=args.evidence,
                 family_assets=args.family_assets,
+                morpion=args.morpion,
             ),
             indent=2,
         )

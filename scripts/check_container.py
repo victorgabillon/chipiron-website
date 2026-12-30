@@ -88,6 +88,7 @@ while True:
                     "--concurrent",
                     "--evidence",
                     "--family-assets",
+                    "--morpion",
                     input=script,
                 )
             )

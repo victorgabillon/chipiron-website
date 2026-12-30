@@ -17,7 +17,8 @@ The command refuses an occupied port instead of replacing another process.
 
 Default **simulated** mode uses the real rules adapter, picks the first legal move
 in name order, and returns fixed arbitrary scores for up to 12 legal candidates.
-It does not evaluate positions. The page and Move explorer label the simulation;
+It does not evaluate positions. The human Morpion page always uses released 5T
+rules and its own explicit no-AI banner; it does not simulate game legality. The page and Move explorer label the simulation;
 the HTTP evidence source is `local_simulation`. Synthetic zero timings are also
 labelled. Use this mode for copy, layout, controls and phone-sized review. It does
 not qualify engine behavior, strength, latency or any higher search budget.

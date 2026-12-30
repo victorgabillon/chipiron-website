@@ -7,10 +7,10 @@ COPY requirements.lock /app/requirements.lock
 RUN --mount=type=bind,from=wheels,source=.,target=/wheels \
     python -m pip install --no-cache-dir --no-index --find-links=/wheels \
     --require-hashes -r requirements.lock && python -m pip check
-COPY flaskapp/__init__.py flaskapp/flask_app.py flaskapp/games.py flaskapp/identity.py flaskapp/search.py flaskapp/search_worker.py flaskapp/evidence.py /app/flaskapp/
+COPY flaskapp/__init__.py flaskapp/flask_app.py flaskapp/games.py flaskapp/identity.py flaskapp/search.py flaskapp/search_worker.py flaskapp/evidence.py flaskapp/morpion.py /app/flaskapp/
 COPY flaskapp/templates /app/flaskapp/templates
 COPY flaskapp/static/Chipiron.svg flaskapp/static/Chipiron-horizontal.svg /app/flaskapp/static/
-COPY flaskapp/static/main.css flaskapp/static/scripts.js /app/flaskapp/static/
+COPY flaskapp/static/main.css flaskapp/static/scripts.js flaskapp/static/morpion.css flaskapp/static/morpion.js flaskapp/static/morpion-example.json /app/flaskapp/static/
 COPY flaskapp/static/family /app/flaskapp/static/family
 COPY flaskapp/models /app/flaskapp/models
 COPY gunicorn.conf.py /app/gunicorn.conf.py

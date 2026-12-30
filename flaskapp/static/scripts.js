@@ -406,10 +406,15 @@
     $("search-budget").replaceChildren(...budgets.map(budget => new Option(`${budget} branches`, String(budget))));
     $("search-budget").value = String(session.searchBudget);
     $("search-budget").disabled = session.busy || budgets.length === 1;
+    $("search-budget-control").hidden = budgets.length <= 1;
     $("rules").textContent = isChess ? "Standard chess. Available threefold-repetition and 50-move draws are automatically claimed. Full move history is preserved." : "Mandatory captures; full multi-jumps; men move and capture forward; short kings; crowning ends the turn. No repetition or move-count draw adjudication is provided by this adapter.";
     const outcome = session.position?.outcome;
     $("status").textContent = outcome ? outcome.result === "*" ? "Demo move limit reached" : `Game over · ${outcome.result}` : session.busy ? session.position?.turn === "black" ? "Chipiron is thinking." : "Preparing your position…" : session.position?.turn === "black" ? "Chipiron to move." : session.path.length > 1 ? "Complete your capture." : "Your move.";
     $("message").textContent = outcome ? outcome.reason.replaceAll("_", " ") : session.busy && session.position?.turn === "black" ? "Comparing legal replies. You can switch games while Chipiron searches." : session.path.length ? `Selected ${session.path.join(" → ")}. Choose a marked destination.` : "You play White. Chipiron plays Black.";
+    if (!outcome && !session.busy && !session.path.length && session.position?.turn === "white" && session.position.moves.length >= 2) {
+      $("status").textContent = `Chipiron played ${session.position.labels.at(-1)}.`;
+      $("message").textContent = "Your turn. Choose a piece to see its legal moves.";
+    }
     if (session.preview) {
       $("status").textContent = `Exploring ${session.preview.label}.`;
       $("message").textContent = "Read-only position. Your actual game is unchanged.";

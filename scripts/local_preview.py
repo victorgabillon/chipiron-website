@@ -109,6 +109,8 @@ def create_preview(mode="simulated"):
                 if mode == "simulated"
                 else "REAL installed Chipiron engine. Both games: 500 branches; 20 s wall / 12 s CPU."
             )
+            if request.path == "/morpion":
+                description = "HUMAN Morpion. Released rules; no AI or simulated evaluations."
             banner = (
                 '<aside id="local-preview" role="note">Local preview · '
                 f"{description} <span>Saved edits reload this page and reset games.</span></aside>"

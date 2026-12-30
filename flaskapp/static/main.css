@@ -906,3 +906,13 @@ nav a[aria-current=page] { color: var(--green); border-bottom-color: var(--green
   .education > #evidence-hint,.education > #candidate-panel { grid-column: 1 / -1; }
   .education > .evidence-opt-in { margin: 0; }
 }
+
+/* Morpion joins the same family without implying an AI opponent. */
+.morpion-game-link{display:inline-flex;align-items:center;padding:9px 14px;min-height:44px;font-weight:700;border-radius:8px;color:var(--green);text-decoration:none}
+.morpion-game-link:hover{background:#e2eee6}
+.project-card img{width:120px;height:120px;padding:14px;border-radius:20px;background:#e5efdf}
+.project-anemone img{background:#e1edf0}.project-coral img{background:#f6ddd5}.project-atomheart img{background:#f7e9bc}.project-valanga img{background:#e3e3f2}.project-parsley img{background:#e4eed0}
+.learn-morpion{background:#eef1e5;border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:28px}.learn-morpion svg{display:block;width:min(100%,360px);margin:14px auto 0}.learn-morpion h2{margin-top:0}
+@media(max-width:560px){nav{gap:16px;flex-wrap:wrap}.game-switch{flex-wrap:wrap}.morpion-game-link{font-size:13px;padding:9px 10px}}
+
+@media(max-width:560px){.bar{justify-content:center;gap:8px;flex-wrap:wrap}.bar nav{width:100%;justify-content:center;gap:20px}.bar .brand img{width:140px}}
