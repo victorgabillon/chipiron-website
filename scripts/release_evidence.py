@@ -169,6 +169,57 @@ def artifact(run, name, destination, allowed, required, max_bytes):
     return {"id": item["id"], "name": name, "digest": item["digest"]}
 
 
+def verify_search_budgets(path, container, commit, image_id):
+    """Bind the optional new receipt; retain older, already-qualified images."""
+    if "search_budget_qualification" not in container:
+        require(not path.exists(), "Budget receipt without container qualification")
+        return
+    require(path.is_file(), "Missing search-budget receipt")
+    receipt = json.loads(path.read_text())
+    require(receipt.get("status") == "passed", "Search-budget qualification failed")
+    require(receipt.get("website_commit") == commit, "Search-budget source mismatch")
+    require(
+        receipt.get("image_id") == container.get("image_id") == image_id,
+        "Search-budget image mismatch",
+    )
+    pairs = receipt.get("results")
+    require(
+        isinstance(pairs, list) and pairs == container["search_budget_qualification"],
+        "Search-budget/container evidence mismatch",
+    )
+    expected = {
+        (history, budget)
+        for history in ("opening", "developed", "reduced_material")
+        for budget in (500, 1000)
+    }
+    require(
+        len(pairs) == 6 and {(p.get("history"), p.get("budget")) for p in pairs} == expected,
+        "Incomplete search-budget matrix",
+    )
+    for pair in pairs:
+        require(
+            pair.get("identity", {}).get("website_commit") == commit,
+            "Search-budget pair source mismatch",
+        )
+        require(
+            pair.get("refusal_and_session_checks") == "passed",
+            "Search-budget refusal/session checks failed",
+        )
+        samples = pair.get("samples", [])
+        require(
+            [s.get("phase") for s in samples] == ["fresh", "warm"], "Incomplete fresh/warm pair"
+        )
+        require(
+            all(
+                s.get("status") == 200
+                and s.get("response", {}).get("search", {}).get("tree_branch_limit")
+                == pair["budget"]
+                for s in samples
+            ),
+            "Invalid search-budget response",
+        )
+
+
 def prepare(operation, run_id, directory):
     directory = Path(directory)
     require(not (directory / "input.json").exists(), "Use a fresh release directory")
@@ -191,6 +242,7 @@ def prepare(operation, run_id, directory):
                 "phase-timings.jsonl",
                 "cache-receipt.json",
                 "build-progress.jsonl",
+                "search-budget-receipt.json",
             ],
             [
                 "container-receipt.json",
@@ -221,6 +273,9 @@ def prepare(operation, run_id, directory):
             "Archive differs from main's verified image",
         )
         container = json.loads((small / "container-receipt.json").read_text())
+        verify_search_budgets(
+            small / "search-budget-receipt.json", container, commit, recorded["image_id"]
+        )
         identity = container["results"][0]["identity"]
         require(identity["website_commit"] == commit, "Container identity mismatch")
         # Source identities come from this exact successful main commit, not the current checkout.
