@@ -13,6 +13,7 @@ import urllib.request
 from pathlib import Path
 
 from scripts.check_image_archive import require
+from scripts.phase_timings import measure
 from scripts.release_evidence import DIGEST, SHA, command, github_guard, prepare, record_release
 
 PROJECT = "chipironchess"
@@ -188,9 +189,10 @@ def snapshot():
 
 
 def published_image(data, directory):
-    command(
-        "docker", "image", "load", "--input", str(directory / "image/image.tar.gz"), timeout=180
-    )
+    with measure("docker_load"):
+        command(
+            "docker", "image", "load", "--input", str(directory / "image/image.tar.gz"), timeout=180
+        )
     inspected = json.loads(command("docker", "image", "inspect", data["image_id"]))[0]
     require(inspected["Id"] == data["image_id"], "Loaded image differs from tested image")
     require(
@@ -200,7 +202,8 @@ def published_image(data, directory):
     )
     tag = f"{REGISTRY}:ci-{data['source_run']}-{data['run_id']}-{data['run_attempt']}"
     command("docker", "image", "tag", data["image_id"], tag)
-    command("docker", "image", "push", tag, timeout=240)
+    with measure("registry_push"):
+        command("docker", "image", "push", tag, timeout=240)
     raw = command("docker", "buildx", "imagetools", "inspect", "--raw", tag)
     manifest = json.loads(raw)
     require(
@@ -414,22 +417,23 @@ def execute(directory, runtime_account):
             changed = True
             data["mutation_uncertain"] = True
             save()
-            cloud(
-                "deploy",
-                SERVICE,
-                f"--image={data['published_image']}",
-                f"--revision-suffix={suffix}",
-                f"--service-account={runtime_account}",
-                "--cpu=1",
-                "--memory=768Mi",
-                "--concurrency=4",
-                "--timeout=30",
-                "--min-instances=0",
-                "--max-instances=2",
-                "--no-cpu-boost",
-                "--cpu-throttling",
-                "--no-traffic",
-            )
+            with measure("revision_import"):
+                cloud(
+                    "deploy",
+                    SERVICE,
+                    f"--image={data['published_image']}",
+                    f"--revision-suffix={suffix}",
+                    f"--service-account={runtime_account}",
+                    "--cpu=1",
+                    "--memory=768Mi",
+                    "--concurrency=4",
+                    "--timeout=30",
+                    "--min-instances=0",
+                    "--max-instances=2",
+                    "--no-cpu-boost",
+                    "--cpu-throttling",
+                    "--no-traffic",
+                )
             # Activate routing only after checking the ready immutable revision
             # and the captured baseline again.
             revision(name, data["published_image"])

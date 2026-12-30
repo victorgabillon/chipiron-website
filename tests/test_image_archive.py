@@ -37,10 +37,11 @@ def tar_bytes(entries):
     return result.getvalue()
 
 
-def image_entries(layout="classic", compression=None):
+def image_entries(layout="classic", compression=None, inline_cache=False):
     layers = [tar_bytes([("first.txt", b"first")]), tar_bytes([("second.txt", b"second")])]
     config = json.dumps(
         {
+            **({"moby.buildkit.cache.v0": "fixture-inline-metadata"} if inline_cache else {}),
             "config": {"Labels": {"org.opencontainers.image.revision": COMMIT}},
             "rootfs": {"type": "layers", "diff_ids": [f"sha256:{sha256(x)}" for x in layers]},
         }
@@ -91,6 +92,17 @@ def write_fixture(tmp_path, entries, receipt):
     receipt_path = tmp_path / "container-receipt.json"
     receipt_path.write_text(json.dumps(receipt))
     return archive, checksum, receipt_path
+
+
+def test_cache_opt_in_requires_metadata_but_old_release_images_remain_valid(tmp_path):
+    entries, receipt = image_entries()
+    paths = write_fixture(tmp_path, entries, receipt)
+    assert verify_archive(*paths)["status"] == "passed"
+    with pytest.raises(ValueError, match="inline build cache"):
+        verify_archive(*paths, require_inline_cache=True)
+    entries, receipt = image_entries(inline_cache=True)
+    paths = write_fixture(tmp_path, entries, receipt)
+    assert verify_archive(*paths, require_inline_cache=True)["status"] == "passed"
 
 
 @pytest.mark.parametrize(

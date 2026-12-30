@@ -27,7 +27,9 @@ RUNTIME_ACCOUNT = "website-runtime@chipironchess.iam.gserviceaccount.com"
 
 
 @pytest.fixture(autouse=True)
-def forbid_external_operations(monkeypatch):
+def forbid_external_operations(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHASE_TIMINGS_FILE", str(tmp_path / "timings.jsonl"))
+
     def forbidden(*_args, **_kwargs):
         pytest.fail("This regression must mock every external operation")
 
@@ -62,6 +64,49 @@ def main_run():
     }
 
 
+@pytest.mark.parametrize("failure", [None, "identity", "push"])
+def test_image_publication_timings_preserve_identity_and_failure_gates(
+    tmp_path, monkeypatch, failure
+):
+    image_id = "sha256:" + "3" * 64
+    data = dict(image_id=image_id, website_commit=COMMIT, source_run=10, run_id=20, run_attempt=1)
+    calls = []
+
+    def command(*args, **_kwargs):
+        calls.append(args)
+        if args[:3] == ("docker", "image", "inspect"):
+            return json.dumps(
+                [
+                    {
+                        "Id": "wrong" if failure == "identity" else image_id,
+                        "Config": {"Labels": {"org.opencontainers.image.revision": COMMIT}},
+                    }
+                ]
+            )
+        if args[:3] == ("docker", "image", "push") and failure == "push":
+            raise RuntimeError("private registry failure")
+        if args[:3] == ("docker", "buildx", "imagetools"):
+            return json.dumps({"config": {"digest": image_id}})
+        if args[:2] == ("gcloud", "artifacts"):
+            return json.dumps({"image_summary": {"digest": "sha256:" + "2" * 64}})
+        return ""
+
+    monkeypatch.setattr(release, "command", command)
+    if failure:
+        with pytest.raises((ValueError, RuntimeError)):
+            release.published_image(data, tmp_path)
+    else:
+        assert release.published_image(data, tmp_path) == NEW_IMAGE
+    rows = [json.loads(line) for line in (tmp_path / "timings.jsonl").read_text().splitlines()]
+    assert rows[0]["phase"] == "docker_load" and rows[0]["status"] == "passed"
+    if failure == "identity":
+        assert len(rows) == 1 and not any(args[:3] == ("docker", "image", "push") for args in calls)
+    else:
+        assert rows[1]["phase"] == "registry_push"
+        assert rows[1]["status"] == ("failed" if failure else "passed")
+    assert "private registry" not in (tmp_path / "timings.jsonl").read_text()
+
+
 @pytest.mark.parametrize("operation", ["deploy", "services", "revisions"])
 def test_cloud_image_import_wait_is_bounded_and_only_for_deploy(monkeypatch, operation):
     calls = []
@@ -87,6 +132,7 @@ def test_cloud_image_import_wait_is_bounded_and_only_for_deploy(monkeypatch, ope
         ("head_repository", {"id": 99}, "Foreign source repository"),
         ("head_branch", "feature", "Only main evidence"),
         ("event", "pull_request", "Wrong workflow or event"),
+        ("event", "workflow_dispatch", "Wrong workflow or event"),
         ("path", ".github/workflows/other.yaml", "Wrong workflow or event"),
         ("status", "in_progress", "Run is not eligible"),
         ("conclusion", "failure", "Run is not eligible"),
@@ -694,6 +740,11 @@ def test_preview_evidence_preserves_exact_source_lock_and_wheel_identity(monkeyp
     def artifact(_run, name, directory, *_args):
         directory.mkdir(parents=True)
         if "evidence" in name:
+            allowed, required, _limit = _args
+            assert {"phase-timings.jsonl", "cache-receipt.json", "build-progress.jsonl"} <= set(
+                allowed
+            )
+            assert "phase-timings.jsonl" not in required  # Older qualified artifacts still work.
             (directory / "image-archive-receipt.json").write_text(json.dumps(verified))
             (directory / "container-receipt.json").write_text(
                 json.dumps({"results": [{"identity": {"website_commit": COMMIT}}]})
