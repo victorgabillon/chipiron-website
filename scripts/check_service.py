@@ -19,6 +19,7 @@ def check(
     evidence=False,
     family_assets=False,
     morpion=False,
+    morpion_5d=False,
 ):
     def request(path, data=None):
         req = urllib.request.Request(
@@ -58,7 +59,7 @@ def check(
                 "DMMono_400Regular",
             )
         ]
-    if morpion:
+    if morpion or morpion_5d:
         paths += [
             "/morpion",
             "/static/morpion.js",
@@ -71,13 +72,21 @@ def check(
         if first_http_ms is None:
             first_http_ms = round((time.monotonic() - started) * 1000, 2)
         assert status == 200 and content, (path, status)
-    if morpion:
+    if morpion or morpion_5d:
         code, initial = request("/api/morpion/position", {"moves": []})
         assert code == 200 and initial["legal_count"] == 28 and len(initial["points"]) == 36
         code, moved = request(
             "/api/morpion/position", {"moves": [initial["legal_moves"][0]["action"]]}
         )
         assert code == 200 and len(moved["points"]) == 37
+    if morpion_5d:
+        code, initial = request("/api/morpion/position", {"moves": [], "variant": "5D"})
+        assert code == 200 and initial["variant"] == "5D" and initial["legal_count"] == 28
+        code, moved = request(
+            "/api/morpion/position",
+            {"moves": [initial["legal_moves"][0]["action"]], "variant": "5D"},
+        )
+        assert code == 200 and moved["variant"] == "5D" and len(moved["points"]) == 37
     _, identity = request("/version")
     assert identity["website_commit"] == expected_commit, identity
     if engine_version is not None:
@@ -152,6 +161,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--morpion", action="store_true", help="Require the human 5T page and rules"
     )
+    parser.add_argument(
+        "--morpion-5d", action="store_true", help="Require both human Morpion variants"
+    )
     parser.add_argument("--evidence", action="store_true", help="Require W6 recommendation values")
     parser.add_argument(
         "--family-assets", action="store_true", help="Require family artwork and fonts"
@@ -174,6 +186,7 @@ if __name__ == "__main__":
                 evidence=args.evidence,
                 family_assets=args.family_assets,
                 morpion=args.morpion,
+                morpion_5d=args.morpion_5d,
             ),
             indent=2,
         )

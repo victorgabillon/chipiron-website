@@ -9,7 +9,7 @@ import pytest
 from scripts import check_service, monitor_release
 
 
-def http_fixture(monkeypatch, *, illegal=False, missing_asset=None):
+def http_fixture(monkeypatch, *, illegal=False, missing_asset=None, disjoint=True):
     class Response(io.BytesIO):
         status = 200
 
@@ -26,6 +26,17 @@ def http_fixture(monkeypatch, *, illegal=False, missing_asset=None):
             value = {"website_commit": "fixture", "engine_version": "0.4.0"}
         elif path == "/api/position":
             value = {"legal_moves": [{"name": "e7e5" if body["moves"] else "e2e4"}]}
+        elif path == "/api/morpion/position":
+            if body.get("variant") == "5D" and not disjoint:
+                raise urllib.error.HTTPError(
+                    req.full_url, 400, "unsupported", {}, io.BytesIO(b"{}")
+                )
+            value = {
+                "variant": body.get("variant", "5T"),
+                "legal_count": 28,
+                "points": [0] * (36 + len(body["moves"])),
+                "legal_moves": [{"action": [0, 0, 3, 0]}],
+            }
         elif path == "/api/move" and body["moves"] == ["e2e5"]:
             raise urllib.error.HTTPError(req.full_url, 400, "invalid", {}, io.BytesIO(b"{}"))
         elif path == "/api/move":
@@ -112,6 +123,15 @@ def test_evidence_qualification_is_explicit_and_preserves_old_production_probe(m
     assert all(sample["evidence"]["perspective"] == "white" for sample in observed["samples"])
     ordinary = check_service.check("https://fixture.run.app", "fixture")
     assert all("evidence" not in sample for sample in ordinary["samples"])
+
+
+def test_disjoint_gate_requires_new_rules_but_5t_rollback_keeps_original_contract(monkeypatch):
+    http_fixture(monkeypatch)
+    assert check_service.check("https://fixture.run.app", "fixture", morpion_5d=True)["samples"]
+    http_fixture(monkeypatch, disjoint=False)
+    with pytest.raises(AssertionError):
+        check_service.check("https://fixture.run.app", "fixture", morpion_5d=True)
+    assert check_service.check("https://fixture.run.app", "fixture", morpion=True)["samples"]
 
 
 @pytest.mark.parametrize(

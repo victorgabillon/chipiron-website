@@ -15,9 +15,9 @@
     <a class="brand" href="/" aria-label="Chipiron home">
       <img src="{{ url_for('static', filename='family/brand/wordmark.svg') }}" width="184" height="46" alt="Chipiron">
     </a>
-    <nav aria-label="Main navigation"><a href="/" {% if request.path == "/" %}aria-current="page"{% endif %}>Play</a><a href="/morpion" {% if request.path == "/morpion" %}aria-current="page"{% endif %}>Morpion</a><a href="/about" {% if request.path == "/about" %}aria-current="page"{% endif %}>Learn</a><a href="/ecosystem" {% if request.path == "/ecosystem" %}aria-current="page"{% endif %}>Ecosystem</a></nav>
+    <nav aria-label="Main navigation"><a href="/" {% if request.path in ("/", "/morpion") %}aria-current="{{ 'page' if request.path == '/' else 'location' }}"{% endif %}>Play</a><a href="/about" {% if request.path == "/about" %}aria-current="page"{% endif %}>Learn</a><a href="/ecosystem" {% if request.path == "/ecosystem" %}aria-current="page"{% endif %}>Ecosystem</a></nav>
   </div></header>
   <main id="content" tabindex="-1">{% block content %}{% endblock %}</main>
-  <footer><span>Open source. Real moves. Visible limits.</span><a href="{{ identity.engine_release }}">Chipiron {{ identity.engine_version }} ↗</a></footer>
+  <footer><a href="https://github.com/victorgabillon/chipiron/tree/v{{ identity.engine_version }}">Open-source code · Chipiron {{ identity.engine_version }} ↗</a></footer>
 </body>
 </html>

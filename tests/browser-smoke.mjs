@@ -38,6 +38,7 @@ const chrome = spawn(process.env.CHROME_BIN || "/usr/bin/google-chrome", [ "--he
 });
 
 let socket, session;
+let morpionActive = false, morpionSearches = 0;
 
 let serial = 0;
 
@@ -87,6 +88,8 @@ try {
       }
     } else if (message.method === "Runtime.exceptionThrown") {
       errors.push(message.params.exceptionDetails.text);
+    } else if (message.method === "Network.requestWillBeSent" && morpionActive && message.params.request.url.endsWith('/api/move')) {
+      morpionSearches++;
     }
   }));
   const send = (method, params = {}) => new Promise(((resolve, reject) => {
@@ -113,6 +116,7 @@ try {
   })).sessionId;
   await send("Page.enable");
   await send("Runtime.enable");
+  await send("Network.enable");
   const evaluate = async expression => {
     const result = await send("Runtime.evaluate", {
       expression: expression,
@@ -135,6 +139,16 @@ try {
     throw Error(`Timed out: ${label}; ${JSON.stringify(state)}`);
   };
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const tapBoard = async (selector, touch = false) => {
+    const point = await evaluate(`(() => {const e=document.querySelector(${JSON.stringify(selector)});e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+    if (touch) {
+      await send('Input.dispatchTouchEvent', {type:'touchStart',touchPoints:[{...point,radiusX:2,radiusY:2}]});
+      await send('Input.dispatchTouchEvent', {type:'touchEnd',touchPoints:[]});
+    } else {
+      await send('Input.dispatchMouseEvent', {type:'mousePressed',...point,button:'left',clickCount:1});
+      await send('Input.dispatchMouseEvent', {type:'mouseReleased',...point,button:'left',clickCount:1});
+    }
+  };
   const move = async (from, to) => {
     await click(`[data-square="${from}"]`);
     await click(`[data-square="${to}"]`);
@@ -145,6 +159,7 @@ try {
     deviceScaleFactor: 1,
     mobile: false
   });
+  if (process.env.BROWSER_SCOPE !== "morpion") {
   await send("Page.navigate", {
     url: `http://127.0.0.1:${port}/`
   });
@@ -474,13 +489,16 @@ try {
     fs.writeFileSync(path.join(output, `website-${name}.png`), Buffer.from(shot.data, "base64"));
     checks.push(`${name} layout`);
   }
+  }
+  morpionActive = true;
   await send("Page.navigate", {url: `http://127.0.0.1:${port}/morpion`});
   await wait("document.querySelectorAll('.morpion-original').length===36 && document.getElementById('morpion-legal').textContent==='28' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Morpion starts with 36 dots and all 28 raw legal lines from real rules");
   await evaluate("window.morpionSearches=0;window.morpionFetch=window.fetch;window.fetch=(url,options)=>{if(url==='/api/move')window.morpionSearches++;return window.morpionFetch(url,options)};document.querySelector('.morpion-hint').focus()");
   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'});
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
-  await wait("document.activeElement.id==='morpion-choice' && !document.getElementById('morpion-draw').disabled && document.querySelector('.morpion-selected-line')", "Morpion keyboard dot selection previews a line and focuses the accessible choice");
-  await click('#morpion-draw');
+  await wait("document.activeElement.matches('[data-line-choice], [data-confirm]') && document.querySelector('.morpion-choice-layer')", "Morpion keyboard dot selection opens on-board choices");
+  if (await evaluate("Boolean(document.querySelector('[data-line-choice]'))")) await tapBoard('[data-line-choice]');
+  await tapBoard('[data-confirm]');
   await wait("document.getElementById('morpion-count').textContent==='1' && document.getElementById('morpion-best').textContent==='1' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Morpion commits one real legal move and saves only the local human game");
   await click('#morpion-undo');
   await wait("document.getElementById('morpion-count').textContent==='0' && !document.getElementById('morpion-redo').disabled", "Morpion undo preserves redo history");
@@ -488,12 +506,85 @@ try {
   await wait("document.getElementById('morpion-count').textContent==='1' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Morpion redo revalidates the accepted move");
   await evaluate("document.getElementById('morpion-labels').value='all';document.getElementById('morpion-labels').dispatchEvent(new Event('change'))");
   await send('Page.reload');
-  await wait("document.getElementById('morpion-labels').value==='all' && !document.getElementById('morpion-resume').hidden && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Morpion numbering and local save survive reload");
+  await wait("document.getElementById('morpion-labels')?.value==='all' && !document.getElementById('morpion-resume').hidden && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Morpion numbering and local save survive reload");
   await click('#morpion-resume');
   await wait("document.getElementById('morpion-count').textContent==='1' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Morpion saved game is validated before restoring");
+  await evaluate("document.getElementById('morpion-variant').value='5D';document.getElementById('morpion-variant').dispatchEvent(new Event('change'))");
+  await wait("document.getElementById('morpion-board').getAttribute('aria-busy')==='false' && document.getElementById('morpion-position-label').textContent.startsWith('5D') && document.getElementById('morpion-count').textContent==='0' && document.getElementById('morpion-best').textContent==='0'", "5D starts independently of the saved 5T game and best");
+  for (const count of [1, 2]) {
+    await tapBoard('.morpion-hint');
+    if (await evaluate("Boolean(document.querySelector('[data-line-choice]'))")) await tapBoard('[data-line-choice]');
+  await tapBoard('[data-confirm]');
+    await wait(`document.getElementById('morpion-count').textContent==='${count}' && document.getElementById('morpion-best').textContent==='${count}' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'`, `5D move ${count} is accepted by the released rules`);
+  }
+  await send('Page.reload');
+  await wait("document.getElementById('morpion-variant')?.value==='5D' && !document.getElementById('morpion-resume').hidden && document.getElementById('morpion-best').textContent==='2' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "5D selection, saved game and independent best survive reload");
+  await click('#morpion-resume');
+  await wait("document.getElementById('morpion-count').textContent==='2' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "5D saved history is revalidated under 5D");
+  await evaluate("document.getElementById('morpion-variant').value='5T';document.getElementById('morpion-variant').dispatchEvent(new Event('change'))");
+  await wait("document.getElementById('morpion-position-label').textContent.startsWith('5T') && document.getElementById('morpion-count').textContent==='1' && document.getElementById('morpion-best').textContent==='1' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Switching back restores 5T without overwriting either variant");
+  await evaluate("window.variantFetch=window.fetch;window.fetch=async (url,options)=>{const response=await window.variantFetch(url,options);if(url==='/api/morpion/position' && JSON.parse(options.body).variant==='5D')await new Promise(r=>setTimeout(r,150));return response};document.getElementById('morpion-variant').value='5D';document.getElementById('morpion-variant').dispatchEvent(new Event('change'))");
+  await new Promise(resolve=>setTimeout(resolve,50));
+  await evaluate("document.getElementById('morpion-variant').value='5T';document.getElementById('morpion-variant').dispatchEvent(new Event('change'))");
+  await wait("document.getElementById('morpion-variant')?.value==='5T' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "A newer variant selection supersedes pending rules validation");
+  await new Promise(resolve=>setTimeout(resolve,200));
+  if (!await evaluate("document.getElementById('morpion-position-label').textContent.startsWith('5T') && document.getElementById('morpion-count').textContent==='1'")) throw Error('A stale 5D reply replaced 5T');
+  await evaluate("window.fetch=window.variantFetch;document.getElementById('morpion-variant').value='5D';document.getElementById('morpion-variant').dispatchEvent(new Event('change'))");
+  await wait("document.getElementById('morpion-position-label').textContent.startsWith('5D') && document.getElementById('morpion-count').textContent==='2' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "5D save remains intact after cancelled switching");
+  await evaluate("document.getElementById('morpion-variant').value='5T';document.getElementById('morpion-variant').dispatchEvent(new Event('change'))");
+  await wait("document.getElementById('morpion-position-label').textContent.startsWith('5T') && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Board-choice practice begins in the requested 5T rules");
+  for (const width of [1280, 360]) {
+    await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<600});
+    for (const [name, count, moves] of [['row',2,1],['diagonal',2,5],['cross',2,6],['five',5,7]]) {
+      await click(`[data-morpion-practice="${name}"]`);
+      await wait(`document.querySelectorAll('[data-line-choice]').length===${count} && document.getElementById('morpion-count').textContent==='${moves}' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'`, `${name} shows ${count} actual legal on-board alternatives at ${width}px`);
+      if (!await evaluate("!document.getElementById('morpion-choice') && !document.getElementById('morpion-draw') && document.querySelector('[data-confirm]').getAttribute('aria-disabled')==='true'")) throw Error('A dropdown or premature confirmation remains');
+      const handles = await evaluate("[...document.querySelectorAll('[data-line-choice]')].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})");
+      for (let i=0;i<handles.length;i++) {
+        if (handles[i].w < 43 || handles[i].h < 43) throw Error(`Small touch target: ${name},${width}`);
+        for (let j=i+1;j<handles.length;j++) {
+          const a=handles[i],b=handles[j];
+          if (Math.hypot(a.x+a.w/2-b.x-b.w/2,a.y+a.h/2-b.y-b.h/2)<(a.w+b.w)/2-2) throw Error(`Overlapping handles: ${name},${width},${i},${j}`);
+        }
+      }
+      await tapBoard(`[data-line-choice="${count-1}"]`,width<600);
+      await wait(`document.querySelector('[data-line-choice="${count-1}"]').getAttribute('aria-pressed')==='true' && document.getElementById('morpion-count').textContent==='${moves}' && document.querySelector('[data-confirm]').getAttribute('aria-disabled')==='false'`, `${name} selection previews without drawing at ${width}px`);
+      if (name==='row' || name==='five') {
+        await evaluate("document.getElementById('morpion-viewport').scrollIntoView({block:'center'})");
+        const shot=await send('Page.captureScreenshot',{format:'png'});
+        fs.writeFileSync(path.join(output,`morpion-choice-${name}-${width}.png`),Buffer.from(shot.data,'base64'));
+      }
+      await tapBoard('[data-confirm]',width<600);
+      await wait(`document.getElementById('morpion-count').textContent==='${moves+1}' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false' && document.getElementById('morpion-best').textContent==='1'`, `${name} orange-dot confirmation submits one legal move without changing the saved best`);
+      await click('#morpion-undo');
+      await wait(`document.getElementById('morpion-count').textContent==='${moves}' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'`, `${name} practice move can be undone`);
+    }
+  }
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+  await click('[data-morpion-practice="five"]');
+  await wait("document.querySelectorAll('[data-line-choice]').length===5 && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Five-choice resize starts from desktop");
+  await tapBoard('[data-line-choice="4"]');
+  await send('Emulation.setDeviceMetricsOverride',{width:360,height:900,deviceScaleFactor:1,mobile:true});
+  await wait("[...document.querySelectorAll('[data-line-choice]')].every(e=>e.getBoundingClientRect().width>=43) && document.querySelector('[data-line-choice=\"4\"]').getAttribute('aria-pressed')==='true'", "Resizing an open choice keeps touch targets and the selected move");
+  await click('[data-morpion-practice="row"]');
+  await wait("document.querySelectorAll('[data-line-choice]').length===2 && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Keyboard practice opens two choices");
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'b',code:'KeyB',text:'b'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'b',code:'KeyB'});
+  if (!await evaluate("document.querySelector('[data-line-choice=\"1\"]').getAttribute('aria-pressed')==='true'")) throw Error('Keyboard letter did not choose B');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape'});
+  if (!await evaluate("!document.querySelector('.morpion-choice-layer') && document.activeElement.matches('.morpion-hint') && document.getElementById('morpion-count').textContent==='1'")) throw Error('Escape did not cancel without drawing');
+  if (!await evaluate("document.querySelector('[data-point=\"0,-2\"] text').textContent==='2'")) throw Error('The green dot must count both real alternatives');
+  await click('[data-morpion-practice="row"]');
+  await wait("document.querySelectorAll('[data-line-choice]').length===2 && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Practice can reopen after keyboard cancellation");
+  await evaluate("document.getElementById('morpion-variant').value='5D';document.getElementById('morpion-variant').dispatchEvent(new Event('change'))");
+  await wait("document.getElementById('morpion-position-label').textContent.startsWith('5D') && document.getElementById('morpion-count').textContent==='1' && document.querySelector('[data-confirm]')?.getAttribute('aria-disabled')==='false' && !document.querySelector('[data-line-choice]') && document.getElementById('morpion-best').textContent==='2'", "The same row has one line under real 5D rules; practice preserves its saved best");
+  await click('#morpion-resume');
+  await wait("document.getElementById('morpion-count').textContent==='2' && document.getElementById('morpion-mode').textContent.includes('YOUR GAME') && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Resuming restores the human 5D save after practice");
   await click('#morpion-example');
   await wait("document.getElementById('morpion-count').textContent==='84' && document.getElementById('morpion-legal').textContent==='0' && document.querySelectorAll('.morpion-number').length===84 && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Morpion reconstructed 84-move demonstration is terminal and explicitly unverified research provenance");
   if (!await evaluate("document.body.textContent.includes('not a verified Chipiron research record') && document.getElementById('morpion-best').textContent==='1'")) throw Error('Demonstration provenance or local-best separation changed');
+  if (!await evaluate("document.getElementById('morpion-variant').value==='5T' && JSON.parse(localStorage.getItem('chipiron-morpion-5d-v1')).cursor===2")) throw Error('The 5T example must preserve the separate 5D save');
   await evaluate("document.getElementById('morpion-labels').value='focus';document.getElementById('morpion-labels').dispatchEvent(new Event('change'))");
   if (!await evaluate("document.querySelectorAll('.morpion-number').length===1 && document.querySelector('.morpion-number').textContent==='84'")) throw Error('Focus mode must label only the latest dot');
   await evaluate("document.getElementById('morpion-labels').value='last5';document.getElementById('morpion-labels').dispatchEvent(new Event('change'))");
@@ -501,9 +592,10 @@ try {
   await evaluate("document.getElementById('morpion-timeline').value='46';document.getElementById('morpion-timeline').dispatchEvent(new Event('change'))");
   await wait("document.getElementById('morpion-count').textContent==='46' && document.getElementById('morpion-legal').textContent==='3' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Morpion move46 replays to three raw legal lines without fabricating a time series");
   await click('#morpion-continue');
-  await wait("document.getElementById('morpion-mode').textContent.includes('YOUR CONTINUATION') && !document.getElementById('morpion-choice').disabled", "Morpion continuation branches from the current real position");
-  await evaluate("const select=document.getElementById('morpion-choice');select.selectedIndex=1;select.dispatchEvent(new Event('change'))");
-  await click('#morpion-draw');
+  await wait("document.getElementById('morpion-mode').textContent.includes('YOUR CONTINUATION') && document.querySelector('.morpion-hint')", "Morpion continuation branches from the current real position");
+  await tapBoard('.morpion-hint');
+  if (await evaluate("Boolean(document.querySelector('[data-line-choice]'))")) await tapBoard('[data-line-choice]');
+  await tapBoard('[data-confirm]');
   await wait("document.getElementById('morpion-count').textContent==='47' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Morpion human continuation uses the released rules without an AI search");
   if (!await evaluate("document.getElementById('morpion-best').textContent==='1'")) throw Error('Demonstration continuation inflated fresh-game best');
   await evaluate("window.savedMorpionFetch=window.fetch;window.fetch=async (url,options)=>{if(url==='/static/morpion-example.json')await new Promise(r=>setTimeout(r,150));return window.savedMorpionFetch(url,options)};document.getElementById('morpion-example').click();document.getElementById('morpion-new').click()");
@@ -522,15 +614,21 @@ try {
     fs.writeFileSync(path.join(output,`morpion-${name}.png`),Buffer.from(shot.data,'base64'));
     checks.push(`Morpion ${name} layout and Focus rendering`);
   }
+  if (morpionSearches !== 0) throw Error(`Human Morpion made ${morpionSearches} engine requests`);
+  checks.push('All human Morpion navigation, practice and variants made zero engine requests');
+  morpionActive = false;
+  if (process.env.BROWSER_SCOPE !== "morpion") {
   await send("Page.navigate", {url: `http://127.0.0.1:${port}/about`});
   await wait("document.querySelector('.learn-morpion svg') && [...document.querySelectorAll('details')].some(item=>item.querySelector('summary').textContent==='Show software and model identifiers' && !item.open)", "Learn illustrates the canonical five-dot rule and keeps build identifiers collapsed");
   if (!await evaluate("document.documentElement.scrollWidth<=360 && document.querySelector('.learn-morpion a').getAttribute('href')==='/morpion'")) throw Error('Learn mobile layout or Morpion link failed');
   await send("Page.navigate", {url: `http://127.0.0.1:${port}/ecosystem`});
   await wait("document.querySelectorAll('.project-card').length===6 && [...document.querySelectorAll('.project-card img')].every(image=>image.complete && image.naturalWidth>0)", "Ecosystem shows all six existing family mascots");
   if (!await evaluate("document.documentElement.scrollWidth<=360 && [...document.querySelectorAll('.project-card img')].every(image=>getComputedStyle(image).width==='120px') && new Set([...document.querySelectorAll('.project-card img')].map(image=>getComputedStyle(image).backgroundColor)).size===6")) throw Error('Ecosystem mascot size, role colors or mobile layout failed');
+  }
   if (errors.length) throw Error(JSON.stringify(errors));
   const receipt = {
     status: "passed",
+    scope: process.env.BROWSER_SCOPE === "morpion" ? "morpion only; real rules, no engine searches" : "full browser selection",
     engine: "delayed legal-reply fixture; candidate values are labelled presentation fixtures, not real search evidence; engine routes are tested separately",
     checks: checks
   };
