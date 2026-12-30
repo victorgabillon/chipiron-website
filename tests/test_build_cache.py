@@ -21,6 +21,11 @@ INFO = {
 COMMIT = "a" * 40
 
 
+@pytest.fixture(autouse=True)
+def isolated_timing_receipt(tmp_path, monkeypatch):
+    monkeypatch.setenv("PHASE_TIMINGS_FILE", str(tmp_path / "timings.jsonl"))
+
+
 @pytest.fixture
 def source(tmp_path, monkeypatch):
     for name in (*cache.WHEEL_INPUTS, *cache.LAYER_INPUTS):
