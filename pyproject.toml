@@ -34,6 +34,7 @@ flaskapp = [
     "static/morpion.css", "static/morpion.js", "static/morpion-example.json",
     "static/Chipiron.svg", "static/Chipiron-horizontal.svg",
     "static/family/README.md", "static/family/brand/*", "static/family/fonts/*", "static/family/pieces/*",
+    "static/family/illustrations/*",
     "models/prelu_no_bug/*", "build-info.json",
 ]
 

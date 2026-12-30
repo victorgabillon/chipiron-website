@@ -31,14 +31,21 @@ separate personal games and bests for each variant, plus the numbering preferenc
 when available. Existing 5T saves remain readable. It is not a cloud
 account, and neither the save nor local best is an authenticated scientific record.
 
-Nine practice histories cover same-row overlaps, diagonals, crossings and 2–8
+The first nine practice histories cover same-row overlaps, diagonals, crossings and 2–8
 actual alternatives from the supplied board-choice and quick-play prototypes.
 All offered 3–8 alternatives also remain legal under 5D. Their moves
 and every continuation pass through the same released rules endpoint as human
 play. Practice neither replaces a saved game nor increases a personal best.
-Changing variants during practice revalidates the same history; the row example
+Changing variants for those nine examples revalidates the same history. The row example
 has two choices in 5T and one in 5D. Prototype rules, embedded assets and invented
 search measurements are not used by the website.
+
+Crowded spot has 20 lines in 5T after 55 moves and 19 lines in 5D after 42 moves.
+The two variants use different legal histories for this exercise.
+A line through a fixed point has four directions and five possible offsets.
+The grid appears from nine choices and maps each action to its own cell, one
+row per direction. Missing options stay blank. The board centers on the dot
+while choosing. Export keeps the full board and omits the controls.
 
 The 84-move 5T example was reconstructed from a numbered screenshot. Opening it
 selects 5T while preserving the saved 5D game. Its geometry is

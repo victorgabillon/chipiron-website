@@ -73,6 +73,11 @@ def check(
         if first_http_ms is None:
             first_http_ms = round((time.monotonic() - started) * 1000, 2)
         assert status == 200 and content, (path, status)
+        # Older rollback targets predate this illustration. Require it whenever
+        # the served Learn page references it, using the existing asset gate.
+        illustration = "/static/family/illustrations/chipiron-search.webp"
+        if family_assets and path == "/about" and illustration.encode() in content:
+            paths.append(illustration)
     if morpion or morpion_5d:
         code, initial = request("/api/morpion/position", {"moves": []})
         assert code == 200 and initial["legal_count"] == 28 and len(initial["points"]) == 36

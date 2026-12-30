@@ -30,3 +30,14 @@
 .morpion-choice-letter{font-family:"DM Sans",sans-serif}
 .morpion-hint:focus-visible>circle:first-child,.morpion-line-choice:focus-visible>circle{stroke:#173730;stroke-width:4;stroke-dasharray:3 2}.morpion-hint:hover>circle:first-child{stroke:#173730;stroke-width:2.5}@media(forced-colors:active){.morpion-line-choice>circle,.morpion-open-single{fill:Canvas;stroke:CanvasText}.morpion-choice-letter,.morpion-open-count{fill:CanvasText;stroke:Canvas}.morpion-choice-layer path{stroke:CanvasText}}
 .morpion-hint,.morpion-line-choice{-webkit-tap-highlight-color:transparent}
+/* Group large sets just below the point, in the same keyboard scope. */
+#morpion-board > svg.morpion-choice-grid {
+  width: clamp(240px, 100%, 300px);
+  height: auto;
+  min-height: 0;
+  margin: 0 auto;
+}
+#morpion-board:has(.morpion-choice-grid) > svg:first-child {
+  min-height: 0;
+  height: clamp(200px, 70vh - 248px, 350px);
+}
