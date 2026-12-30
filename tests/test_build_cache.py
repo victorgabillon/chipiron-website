@@ -226,6 +226,7 @@ def test_seed_reuses_only_verified_current_main_archive_without_copying_bytes(
     work = tmp_path / "work"
     layer_fixture(work)
     monkeypatch.setattr(cache, "LAYERS", tmp_path / "cache")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
     with pytest.raises(ValueError, match="protected-main"):
         cache.seed(tmp_path, "fixture", COMMIT)
     for key, value in dict(
