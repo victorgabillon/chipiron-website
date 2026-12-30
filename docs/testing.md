@@ -37,7 +37,9 @@ It starts its own loopback server and labels delayed legal replies and special
 positions as fixtures. It checks click, drag handlers, keyboard, promotion,
 full multi-jumps, last-move paths, terminal display, retry, undo/reset races,
 local two-person play and one-at-a-time engine turns with stop/visibility cancellation,
-preserving independent games across switching and background replies, an already
+player names/colour pips following board orientation in all three modes without
+changing ownership, focus or starting a search, preserving independent games
+across switching and background replies, an already
 selected game, board-adjacent mobile feedback, expandable
 timing explanations and 320/1100-pixel
 layouts. Screenshots and receipts go in ignored `work/`. These are UI evidence,
@@ -55,7 +57,11 @@ or coordinates; passing the SVG image directly gives a file icon in Firefox.
 Checkers keeps its disc-only feedback. Handler checks cover both legal drops;
 also check a real pointer drag in Firefox when changing this rendering, since
 synthetic drag events cannot verify the operating system's drag feedback.
-All six local mascots and fonts are checked as assets.
+All six local mascots and fonts are checked as assets. The supplied search
+illustration is checked in the installed wheel and, when referenced by Learn, by
+the existing image asset probe; legacy rollback pages keep their original assets.
+Browser checks require its original dimensions and responsive 320/360/1280px
+rendering with the illustrative-score caption.
 The genuine local design captures are linked from [visual review](review/README.md);
 fixture values are presentation evidence, not real engine statistics.
 
@@ -166,7 +172,9 @@ are verified during authorized setup; offline checks do not prove cloud executio
 
 Human Morpion checks use released Atomheart rules without a search. Browser checks
 cover on-board keyboard and touch choices, nonoverlapping 44px handles for row,
-diagonal, crossing and five-line practice positions, immediate line play, five-dot miniatures for 3–8 actual alternatives,
+diagonal, crossing and five-line practice positions, immediate line play, five-dot miniatures for 3–8 on-board alternatives, and a direction/offset grid for
+20 real 5T or 19 real 5D choices, including 320px targets, hover/focus/touch,
+keyboard activation, cancellation, full-board SVG export and replay reset,
 5T/5D save isolation, replay numbering, demonstrated provenance and stale-request
 cancellation. For a Morpion-only source edit, `BROWSER_SCOPE=morpion` runs just
 that section of the existing browser check and labels the receipt as partial;

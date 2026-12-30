@@ -247,7 +247,7 @@
     $("candidate-context").textContent = `Alternatives to ${engineSide}’s last move, after ${session.position?.labels.at(-2) || evidence.moves.at(-1) || "the starting position"}.`;
     $("candidate-order").textContent = `Played first · then ${engineSide === "White" ? "highest" : "lowest"} score`;
     $("evaluation-scale").textContent = evidence.scale === "material" ?
-      "Material: White minus Black. Men count as 1, kings as 2." :
+      "Material: White minus Black. Ordinary pieces count as 1, crowned pieces as 2." :
       "Chess’s learned scale: neither pawns nor percentages.";
     $("root-evaluation").hidden = !Number.isFinite(evidence.root_value?.score);
     $("root-evaluation").textContent = `Before the reply: ${scoreLabel(evidence.root_value)}.`;
@@ -335,7 +335,7 @@
     $("preview-board").hidden = !preview.position;
     if (!preview.position) return;
     const description = Object.entries(preview.position.pieces).map(([square, piece]) =>
-      `${piece[0] === "w" ? "White" : "Black"} ${session.game === "chess" ? pieceNames[piece[1]] : piece[1] === "k" ? "king" : "man"} ${square}`).join(", ");
+      `${piece[0] === "w" ? "White" : "Black"} ${session.game === "chess" ? pieceNames[piece[1]] : piece[1] === "k" ? "crowned piece" : "ordinary piece"} ${square}`).join(", ");
     $("preview-board").setAttribute("aria-label", `Read-only ${session.game} position after ${preview.label}; live game unchanged. ${description}.`);
     const keys = Array.from({length: 64}, (_, i) => "abcdefgh"[i % 8] + String(8 - Math.floor(i / 8)));
     if (session.flipped) keys.reverse();
@@ -415,6 +415,10 @@
     $("play-mode").value = session.mode;
     $("white-player").textContent = `${session.mode === "engine-engine" ? "Chipiron" : session.mode === "human-human" ? "Player 1" : "You"} · White`;
     $("black-player").textContent = `${session.mode === "human-human" ? "Player 2" : "Chipiron"} · Black`;
+    for (const [color, side] of [["white", session.flipped ? "top" : "bottom"], ["black", session.flipped ? "bottom" : "top"]]) {
+      const label = $(`${color}-player`), row = $(`${side}-player`);
+      if (label.parentElement !== row) row.prepend(label.previousElementSibling, label);
+    }
     $("engine-step").hidden = session.mode !== "engine-engine" && !(session.mode === "human-engine" && session.position?.turn === "black");
     $("engine-step").disabled = session.busy || Boolean(session.preview) || !session.position || Boolean(session.position.outcome);
     $("stop-search").hidden = !session.busy || session.searchStartedAt === null;
@@ -430,7 +434,7 @@
     $("search-budget").value = String(session.searchBudget);
     $("search-budget").disabled = session.busy || budgets.length === 1;
     $("search-budget-control").hidden = budgets.length <= 1;
-    $("rules").textContent = isChess ? "Standard chess. Available threefold-repetition and 50-move draws are automatically claimed. Full move history is preserved." : "Mandatory captures; full multi-jumps; men move and capture forward; short kings; crowning ends the turn. No repetition or move-count draw adjudication is provided by this adapter.";
+    $("rules").textContent = isChess ? "Standard chess. Available threefold-repetition and 50-move draws are automatically claimed. Full move history is preserved." : "Mandatory captures; full multi-jumps; ordinary pieces move and capture forward; crowned pieces move one diagonal step; crowning ends the turn. No repetition or move-count draw adjudication is provided by this adapter.";
     const outcome = session.position?.outcome;
     $("status").textContent = outcome ? outcome.result === "*" ? "Demo move limit reached" : `Game over · ${outcome.result}` : session.busy ? session.position?.turn === "black" ? "Chipiron is thinking." : "Preparing your position…" : session.position?.turn === "black" ? "Chipiron to move." : session.path.length > 1 ? "Complete your capture." : "Your move.";
     $("message").textContent = outcome ? outcome.reason.replaceAll("_", " ") : session.busy && session.position?.turn === "black" ? "Comparing legal replies. You can switch games while Chipiron searches." : session.path.length ? `Selected ${session.path.join(" → ")}. Choose a marked destination.` : "You play White. Chipiron plays Black.";
@@ -482,7 +486,7 @@
       }
       let label = square;
       if (piece) {
-        label += ", " + (piece[0] === "w" ? "White " : "Black ") + (isChess ? pieceNames[piece[1]] : piece[1] === "k" ? "king" : "man");
+        label += ", " + (piece[0] === "w" ? "White " : "Black ") + (isChess ? pieceNames[piece[1]] : piece[1] === "k" ? "crowned piece" : "ordinary piece");
         const token = pieceElement(piece, isChess);
         button.append(token);
       } else label += ", empty";
@@ -641,8 +645,10 @@
     }
   });
   $("flip").addEventListener("click", (() => {
+    const focused = document.activeElement?.dataset.square;
     active.flipped = !active.flipped;
     render();
+    if (focused) $("board").querySelector(`[data-square="${focused}"]`)?.focus({preventScroll: true});
   }));
   $("cancel-choice").addEventListener("click", (() => {
     $("choice-dialog").close();

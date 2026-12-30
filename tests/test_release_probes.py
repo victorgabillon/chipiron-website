@@ -9,7 +9,7 @@ import pytest
 from scripts import check_service, monitor_release
 
 
-def http_fixture(monkeypatch, *, illegal=False, missing_asset=None, disjoint=True):
+def http_fixture(monkeypatch, *, illegal=False, missing_asset=None, disjoint=True, search_art=True):
     class Response(io.BytesIO):
         status = 200
 
@@ -22,6 +22,8 @@ def http_fixture(monkeypatch, *, illegal=False, missing_asset=None, disjoint=Tru
             )
         if path in ("/healthz", "/readyz"):
             raise urllib.error.HTTPError(req.full_url, 404, "reserved edge path", {}, io.BytesIO())
+        if path == "/about" and search_art:
+            return Response(b'<img src="/static/family/illustrations/chipiron-search.webp">')
         if path == "/version":
             value = {"website_commit": "fixture", "engine_version": "0.4.0"}
         elif path == "/api/position":
@@ -138,6 +140,7 @@ def test_disjoint_gate_requires_new_rules_but_5t_rollback_keeps_original_contrac
     "missing_asset",
     [
         "/static/family/brand/wordmark.svg",
+        "/static/family/illustrations/chipiron-search.webp",
         "/static/family/pieces/bn.svg",
         "/static/family/fonts/Manrope_700Bold.ttf",
     ],
@@ -149,3 +152,12 @@ def test_container_requires_family_assets_without_breaking_legacy_rollback(
     with pytest.raises(AssertionError, match=missing_asset):
         check_service.check("https://fixture.run.app", "fixture", family_assets=True)
     assert check_service.check("https://fixture.run.app", "fixture")["samples"]
+
+
+def test_family_rollback_before_search_illustration_keeps_original_assets(monkeypatch):
+    http_fixture(
+        monkeypatch,
+        search_art=False,
+        missing_asset="/static/family/illustrations/chipiron-search.webp",
+    )
+    assert check_service.check("https://fixture.run.app", "fixture", family_assets=True)["samples"]

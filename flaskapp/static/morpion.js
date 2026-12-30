@@ -7,6 +7,10 @@
   const namespace = "http://www.w3.org/2000/svg";
   // Presentation examples supplied with the board-choice prototype. Every prefix
   // and continuation is validated by Atomheart before it is displayed.
+  const crowdedPositions = {
+    "5T": {"dot":[0,0],"moves":[[1,1,0,0],[0,-5,1,4],[1,-5,-3,0],[0,0,1,0],[0,-5,-2,4],[2,-2,-3,2],[0,0,-2,0],[0,-3,-5,0],[1,1,-5,4],[3,-5,-1,2],[2,-5,0,2],[1,-2,-5,4],[2,0,-5,2],[2,-3,-5,2],[1,-2,0,0],[3,-3,1,2],[0,-2,-3,2],[3,-3,2,2],[1,-1,-5,1],[3,-5,0,1],[3,-4,1,1],[0,-3,-1,0],[1,4,-3,0],[3,0,4,2],[2,-6,-4,0],[1,-3,-5,1],[0,-3,-4,3],[2,-1,-5,4],[3,-5,1,1],[2,-4,0,3],[1,-1,-1,3],[2,-2,-5,4],[0,-3,2,3],[1,-3,-1,4],[2,-2,0,4],[2,-3,0,3],[0,1,-1,4],[3,0,2,2],[1,2,-4,0],[2,1,-5,2],[1,-4,-3,0],[1,2,0,3],[0,-1,3,4],[3,-3,4,0],[0,-4,4,0],[3,0,3,3],[0,-6,-3,0],[1,3,-4,0],[2,-7,-4,0],[2,-5,-4,0],[0,-7,-4,3],[2,-1,0,4],[0,0,4,4],[3,1,0,4],[0,1,-4,3]]},
+    "5D": {"dot":[0,0],"moves":[[1,-2,0,0],[1,1,-5,4],[2,0,-5,2],[0,-5,-2,4],[1,1,0,0],[2,-2,-3,2],[0,-2,-5,4],[0,0,-2,0],[0,-5,1,4],[2,-5,0,2],[3,-3,1,2],[3,-2,1,1],[1,-5,-3,0],[3,-5,-1,2],[3,0,4,2],[1,-1,-3,0],[0,0,1,0],[2,-1,-3,3],[1,2,-3,2],[1,-2,-5,4],[0,0,-1,3],[3,-2,-1,2],[2,0,-3,3],[3,0,2,0],[0,-3,2,2],[3,-3,4,0],[0,-4,4,0],[1,3,-3,0],[3,-1,4,1],[0,-5,-3,1],[0,0,-3,4],[2,-5,-3,2],[0,-5,-1,1],[3,-5,1,1],[2,-1,-5,1],[2,-2,-1,4],[2,-3,0,0],[1,-3,0,3],[1,4,-4,0],[2,-4,0,3],[1,-4,-4,0],[0,-1,3,4]]}
+  };
   const practicePositions = {
     "3": {"moves":[[0,-5,-2,4],[1,-2,-5,4],[1,1,0,0],[0,0,1,0],[2,0,-5,2],[2,-5,0,2],[2,-3,-2,2]],"dot":[0,-1]},
     "4": {"moves":[[0,-6,1,0],[2,-5,0,2],[0,-6,-2,0],[3,-6,1,2],[1,-2,0,0],[0,0,-2,0],[3,-5,-1,2],[3,-3,1,2],[2,-3,-3,3],[1,-2,-5,4],[2,-6,-2,2],[0,0,1,0],[2,-3,-2,2],[0,-5,-1,2]],"dot":[-3,0]},
@@ -190,10 +194,12 @@
       }
     });
   }
+  const useGrid = () => choiceMoves.length > 8;
   function choiceInstructions() {
     const n = choiceMoves.length;
     $("selection").textContent = mode === "demo" ? "Replay the sequence, or play from this position."
       : data.terminal || data.limit_reached ? $("status").textContent
+      : useGrid() ? `${n} lines fit. Each row is a direction. Tap a letter to play. Escape cancels.`
       : n ? `${n} lines fit. Tap a letter to play. Escape cancels.`
       : !$("hints").checked ? "Turn on possible dots to play."
       : "Tap a green spot to play. A raised number means you can choose a line.";
@@ -228,8 +234,21 @@
     const veil = svgElement("rect", {width, height, fill: "#fffdf7", opacity: ".74"});
     veil.addEventListener("click", cancelChoice); layer.append(veil);
     const guides = svgElement("g", {"pointer-events": "none"}), highlight = svgElement("g", {"pointer-events": "none", class: "morpion-choice-preview"}), handles = svgElement("g");
-    layer.append(guides, highlight, handles);
-    const radius = Math.max(14, (dense ? 25 : 22) * width / Math.max(240, svg.getBoundingClientRect().width));
+    layer.append(guides, highlight);
+    const grid = useGrid();
+    if (grid) {
+      // The four directions each have five possible positions for the new dot.
+      // Keep every legal action one tap away, without covering the position.
+      const options = svgElement("svg", {
+        class: "morpion-choice-grid", viewBox: "0 0 270 216", role: "group",
+        "aria-label": "Choose a line. Each row is one direction."
+      });
+      options.append(handles);
+      $("board").append(options);
+    } else {
+      layer.append(handles);
+    }
+    const radius = grid ? 25 : Math.max(14, (dense ? 25 : 22) * width / Math.max(240, svg.getBoundingClientRect().width));
     const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     const allPoints = [...new Map(choiceMoves.flatMap(move => move.points).map(p => [p.join(","), p])).values()];
     const placed = [];
@@ -239,55 +258,63 @@
       const a = xy(move.points[0]), b = xy(move.points[4]), added = xy(move.added), length = dist(a, b);
       const ux = (b[0] - a[0]) / length, uy = (b[1] - a[1]) / length;
       const offset = (point, along, across) => [point[0] + along * ux - across * uy, point[1] + along * uy + across * ux];
-      const pair = sameDirection.length === 2, sliding = sameDirection.length > 2, order = sameDirection.indexOf(move), side = order === 0 ? -1 : 1;
-      const anchor = sliding ? a : pair ? (order ? b : a) : dist(added, a) > dist(added, b) ? a : b;
-      const lift = pair ? gap * .45 * side : 0;
-      const offsets = pair ? [[.85,.65],[.8,1.5],[0,2],[1.5,.65],[.8,-1.3],[-.65,1.8]].map(([x,y]) => [x * side,y * side]) : sliding ? [[0,2.1],[0,-2.1],[0,3.3],[0,-3.3],[.8,2.4],[-.8,-2.4]] : [[1.1,0],[.8,1.1],[.8,-1.1],[0,1.8],[0,-1.8],[1.8,0]].map(([x,y]) => [x * (anchor === a ? -1 : 1), y]);
-      const candidates = offsets.map(([along, across]) => offset(anchor, along * gap, across * gap));
-      // Keep several parallel choices in one ordered row or column when
-      // space permits. Each leader still points to its actual first dot.
-      if (sliding && (ux === 0 || uy === 0)) {
-        const axis = uy === 0 ? 0 : 1;
-        const span = axis === 0 ? width : height;
-        const step = radius * 2.22;
-        const extent = (sameDirection.length - 1) * step / 2;
-        const margin = extent + radius + 5;
-        if (2 * margin <= span) {
-          const starts = sameDirection.map(other => xy(other.points[0])[axis]);
-          const middle = Math.max(margin, Math.min(span - margin, (starts[0] + starts.at(-1)) / 2));
-          const slot = middle + Math.sign(starts.at(-1) - starts[0]) * (order * step - extent);
-          const across = Math.max(gap * 1.8, radius * 2.5);
-          const options = [-1, 1].map(side => {
-            const point = offset(anchor, 0, across * side);
-            point[axis] = slot;
-            return point;
-          });
-          candidates.unshift(...options);
+      function placeHandle() {
+        if (grid) {
+          const [direction, , , missing] = move.action;
+          return [27 + 54 * (4 - missing), 27 + 54 * direction];
         }
+        const pair = sameDirection.length === 2, sliding = sameDirection.length > 2, order = sameDirection.indexOf(move), side = order === 0 ? -1 : 1;
+        const anchor = sliding ? a : pair ? (order ? b : a) : dist(added, a) > dist(added, b) ? a : b;
+        const lift = pair ? gap * .45 * side : 0;
+        const offsets = pair ? [[.85,.65],[.8,1.5],[0,2],[1.5,.65],[.8,-1.3],[-.65,1.8]].map(([x,y]) => [x * side,y * side]) : sliding ? [[0,2.1],[0,-2.1],[0,3.3],[0,-3.3],[.8,2.4],[-.8,-2.4]] : [[1.1,0],[.8,1.1],[.8,-1.1],[0,1.8],[0,-1.8],[1.8,0]].map(([x,y]) => [x * (anchor === a ? -1 : 1), y]);
+        const candidates = offsets.map(([along, across]) => offset(anchor, along * gap, across * gap));
+        // Keep several parallel choices in one ordered row or column when
+        // space permits. Each leader still points to its actual first dot.
+        if (sliding && (ux === 0 || uy === 0)) {
+          const axis = uy === 0 ? 0 : 1;
+          const span = axis === 0 ? width : height;
+          const step = radius * 2.22;
+          const extent = (sameDirection.length - 1) * step / 2;
+          const margin = extent + radius + 5;
+          if (2 * margin <= span) {
+            const starts = sameDirection.map(other => xy(other.points[0])[axis]);
+            const middle = Math.max(margin, Math.min(span - margin, (starts[0] + starts.at(-1)) / 2));
+            const slot = middle + Math.sign(starts.at(-1) - starts[0]) * (order * step - extent);
+            const across = Math.max(gap * 1.8, radius * 2.5);
+            const options = [-1, 1].map(side => {
+              const point = offset(anchor, 0, across * side);
+              point[axis] = slot;
+              return point;
+            });
+            candidates.unshift(...options);
+          }
+        }
+        // A perimeter fallback keeps dense mobile choices apart. Leader lines still
+        // point to the exact origin; layout never alters the legal move geometry.
+        const preferredCount = candidates.length, inset = radius + 6;
+        for (let x = inset; x <= width - inset; x += radius * 2.2) candidates.push([x, inset], [x, height - inset]);
+        for (let y = inset; y <= height - inset; y += radius * 2.2) candidates.push([inset, y], [width - inset, y]);
+        let at, bestScore = -Infinity;
+        candidates.forEach((raw, preference) => {
+          const candidate = raw.map((v, axis) => Math.max(radius + 4, Math.min(v, (axis ? height : width) - radius - 4)));
+          const clearance = Math.min(...placed.map(p => dist(candidate, p)));
+          const dotClearance = Math.min(...allPoints.map(p => dist(candidate, xy(p))));
+          const preferenceCost = preference < preferredCount ? preference * 2 : 25 + dist(candidate, anchor) / gap;
+          const score = -preferenceCost - Math.max(0, radius * 2.15 - clearance) * 100 - Math.max(0, radius + 8 - dotClearance) * 4;
+          if (score > bestScore) { at = candidate; bestScore = score; }
+        });
+        placed.push(at);
+        const rail = svgElement("g", {"data-choice-rail": index});
+        const first = offset(a, 0, lift), last = offset(b, 0, lift);
+        if (pair) {
+          rail.append(path([first, last], "#fffdf7", 7), path([first, last], color, 3));
+          move.points.forEach((point, i) => rail.append(path([offset(xy(point), 0, lift), offset(xy(point), 0, lift * (i === 0 || i === 4 ? .35 : .7))], color, 2)));
+        } else if (!sliding) rail.append(path([a, b], color, 3, {"stroke-dasharray": "5 5"}));
+        rail.append(path([offset(anchor, 0, lift), at], color, 2, sliding ? {"stroke-dasharray": "3 4"} : {}));
+        guides.append(rail);
+        return at;
       }
-      // A perimeter fallback keeps dense mobile choices apart. Leader lines still
-      // point to the exact origin; layout never alters the legal move geometry.
-      const preferredCount = candidates.length, inset = radius + 6;
-      for (let x = inset; x <= width - inset; x += radius * 2.2) candidates.push([x, inset], [x, height - inset]);
-      for (let y = inset; y <= height - inset; y += radius * 2.2) candidates.push([inset, y], [width - inset, y]);
-      let at, bestScore = -Infinity;
-      candidates.forEach((raw, preference) => {
-        const candidate = raw.map((v, axis) => Math.max(radius + 4, Math.min(v, (axis ? height : width) - radius - 4)));
-        const clearance = Math.min(...placed.map(p => dist(candidate, p)));
-        const dotClearance = Math.min(...allPoints.map(p => dist(candidate, xy(p))));
-        const preferenceCost = preference < preferredCount ? preference * 2 : 25 + dist(candidate, anchor) / gap;
-        const score = -preferenceCost - Math.max(0, radius * 2.15 - clearance) * 100 - Math.max(0, radius + 8 - dotClearance) * 4;
-        if (score > bestScore) { at = candidate; bestScore = score; }
-      });
-      placed.push(at);
-      const rail = svgElement("g", {"data-choice-rail": index});
-      const first = offset(a, 0, lift), last = offset(b, 0, lift);
-      if (pair) {
-        rail.append(path([first, last], "#fffdf7", 7), path([first, last], color, 3));
-        move.points.forEach((point, i) => rail.append(path([offset(xy(point), 0, lift), offset(xy(point), 0, lift * (i === 0 || i === 4 ? .35 : .7))], color, 2)));
-      } else if (!sliding) rail.append(path([a, b], color, 3, {"stroke-dasharray": "5 5"}));
-      rail.append(path([offset(anchor, 0, lift), at], color, 2, sliding ? {"stroke-dasharray": "3 4"} : {}));
-      guides.append(rail);
+      const at = placeHandle();
       const letter = String.fromCharCode(65 + index);
       const handle = svgElement("g", {class: "morpion-line-choice", tabindex: 0, role: "button", "data-line-choice": index, "aria-label": `Line ${letter}, ${move.label}, from (${move.points[0].join(", ")}) to (${move.points[4].join(", ")}). Play this line.`});
       handle.append(svgElement("circle", {cx: at[0], cy: at[1], r: radius, fill: color, stroke: "#fffdf7", "stroke-width": 3}));
@@ -318,6 +345,11 @@
       handles.append(handle);
     });
     const [cx, cy] = xy(choiceMoves[0].added);
+    if (grid) {
+      // Fit all eight rays plus a margin, independently of the rest of the board.
+      svg.dataset.fullView = svg.getAttribute("viewBox");
+      svg.setAttribute("viewBox", `${cx - gap * 5} ${cy - gap * 5} ${gap * 10} ${gap * 10}`);
+    }
     // The orange marker is a landmark, never a second submit button.
     const marker = svgElement("g", {"aria-hidden": "true"});
     marker.append(svgElement("circle", {cx, cy, r: 11, fill: "#ffe2c6"}),
@@ -383,7 +415,7 @@
     load(previous?.moves || [], previous?.cursor || 0, "solo", previous?.origin || "fresh", false, nextVariant);
   });
   async function openPractice(name, nextVariant = variant) {
-    const example = practicePositions[name];
+    const example = name === "crowded" ? crowdedPositions[nextVariant] : practicePositions[name];
     if (!example) return;
     stop();
     if (!await load(example.moves, example.moves.length, "practice", "practice", false, nextVariant, name)) return;
@@ -452,6 +484,10 @@
     if (!svg) return;
     svg.querySelectorAll("[data-hint],.morpion-choice-layer").forEach(element => element.remove());
     const style = svgElement("style", {}, ".morpion-line{stroke:#587f75;stroke-width:1.6}.morpion-last-line{stroke:#b8491f;stroke-width:3}.morpion-original{fill:#173730;stroke:#fffdf7;stroke-width:1.5}.morpion-added{fill:#fffdf7;stroke:#007b68;stroke-width:2.5}.morpion-current{fill:#ffc299;stroke:#a63d12;stroke-width:2}.morpion-number{fill:#173730;font:bold 11px sans-serif;text-anchor:middle;dominant-baseline:central}");
+    if (svg.dataset.fullView) {
+      svg.setAttribute("viewBox", svg.dataset.fullView);
+      delete svg.dataset.fullView;
+    }
     svg.prepend(style, svgElement("title", {}, `Morpion ${variant} · ${cursor} moves · ${origin === "demonstration" ? "reconstructed demonstration or human continuation; research provenance unverified" : mode === "practice" ? "human practice position" : "local human game"}`));
     const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], {type: "image/svg+xml"}));
     const link = document.createElement("a"); link.href = url; link.download = `morpion-${variant.toLowerCase()}-${cursor}-moves.svg`; link.click();

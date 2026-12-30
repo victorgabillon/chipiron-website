@@ -1,6 +1,7 @@
 """The web adapter validates with released rules; it never invokes a player."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -195,9 +196,12 @@ def test_bounded_admission_released_and_assets_preserve_production_csp(client, v
 
 
 @pytest.mark.parametrize("variant", ["5T", "5D"])
-@pytest.mark.parametrize("count", ["3", "4", "6", "7", "8"])
+@pytest.mark.parametrize("count", ["3", "4", "6", "7", "8", "crowded"])
 def test_quick_play_dense_choices_are_all_released_actions(client, variant, count):
     sample = json.loads(Path("tests/morpion-quick-play-positions.json").read_text())[count]
+    if count == "crowded":
+        sample = sample[variant]
+        count = "20" if variant == "5T" else "19"
     for prefix in range(len(sample["moves"]) + 1):
         reply = client.post(
             "/api/morpion/position", json={"moves": sample["moves"][:prefix], "variant": variant}
@@ -206,6 +210,7 @@ def test_quick_play_dense_choices_are_all_released_actions(client, variant, coun
     choices = [move for move in reply.json["legal_moves"] if move["added"] == sample["dot"]]
     assert len(choices) == int(count)
     assert len({tuple(move["action"]) for move in choices}) == int(count)
+    assert len({(move["action"][0], move["action"][3]) for move in choices}) == int(count)
     for move in choices:
         played = client.post(
             "/api/morpion/position",
@@ -213,3 +218,14 @@ def test_quick_play_dense_choices_are_all_released_actions(client, variant, coun
         )
         assert played.status_code == 200, played.json
         assert played.json["moves"][-1] == move["action"]
+
+
+def test_crowded_browser_histories_match_released_rule_fixtures():
+    source = Path("flaskapp/static/morpion.js").read_text()
+    match = re.search(r"const crowdedPositions = (.*?);", source, re.DOTALL)
+    assert match is not None
+    fixtures = json.loads(Path("tests/morpion-quick-play-positions.json").read_text())["crowded"]
+    assert json.loads(match[1]) == fixtures
+    assert len(fixtures["5T"]["moves"]) == 55
+    assert len(fixtures["5D"]["moves"]) == 42
+    assert fixtures["5T"]["moves"] != fixtures["5D"]["moves"]

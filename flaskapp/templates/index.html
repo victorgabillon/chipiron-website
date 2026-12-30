@@ -11,10 +11,10 @@
   <p id="error" role="alert" hidden></p>
 </div>
 <section class="board-panel" aria-label="Game board">
-  <div class="player"><span class="pip dark" aria-hidden="true"></span><strong id="black-player">Chipiron · Black</strong></div>
+  <div class="player" id="top-player"><span class="pip dark" aria-hidden="true"></span><strong id="black-player">Chipiron · Black</strong></div>
   <div class="board-frame"><div id="board" role="group" aria-label="Game board" aria-description="Use the arrow keys to move between squares. Press Enter to select." aria-busy="true"></div><div id="preview-board" role="img" aria-label="Candidate position preview" hidden></div></div>
   <div id="candidate-preview" hidden><div class="preview-navigation"><button type="button" id="return-to-game">Return to game</button><div class="preview-steppers"><button type="button" id="previous-candidate" aria-label="Previous candidate">‹</button><strong id="preview-title">Position preview</strong><button type="button" id="next-candidate" aria-label="Next candidate">›</button></div></div><p id="preview-status" class="fine" role="status" aria-live="polite"></p><p id="preview-error" class="fine" role="alert" hidden></p></div>
-  <div class="player lower"><span class="pip light" aria-hidden="true"></span><strong id="white-player">You · White</strong><button type="button" class="text-button" id="flip">⇅ Flip board</button></div>
+  <div class="player lower" id="bottom-player"><span class="pip light" aria-hidden="true"></span><strong id="white-player">You · White</strong><button type="button" class="text-button" id="flip">⇅ Flip board</button></div>
   <p id="last-move" class="last-move" hidden></p>
   <label class="play-mode-label" for="play-mode">Players <select id="play-mode"><option value="human-engine">You vs Chipiron</option><option value="human-human">Two people · same device</option><option value="engine-engine">Chipiron vs Chipiron · one move at a time</option></select></label>
   <div class="controls"><button type="button" id="undo" disabled>↶ Undo</button><button type="button" id="reset">New game</button><button type="button" id="engine-step" class="primary" hidden>Play next engine move</button><button type="button" id="stop-search" hidden>Stop</button><button type="button" id="retry" class="primary" hidden>Retry engine move</button></div>

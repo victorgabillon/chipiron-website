@@ -11,3 +11,8 @@ SIL Open Font License notices in `fonts/`. The kit's Lucide notice remains in
 
 These are presentation assets. Application rules, engine values and source
 provenance remain owned by the existing implementations.
+
+The owner-supplied `illustrations/chipiron-search.webp` (1774×887, 83,908 bytes)
+illustrates search and evaluation on Learn. Its original bytes are preserved;
+the caption explicitly distinguishes illustrative bars from actual scores or
+win probabilities. SHA-256: `70a8078d27917d50979f843debeed86cefe7b70ecebcd894fdcb14069193a56e`.

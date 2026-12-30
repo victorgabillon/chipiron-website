@@ -35,6 +35,7 @@ def main():
         "/static/Chipiron-horizontal.svg",
         "/static/family/brand/wordmark.svg",
         "/static/family/brand/Parsley.svg",
+        "/static/family/illustrations/chipiron-search.webp",
         "/static/family/pieces/wn.svg",
         "/static/family/pieces/bk.svg",
         "/static/family/fonts/Manrope_700Bold.ttf",
