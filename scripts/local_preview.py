@@ -107,7 +107,7 @@ def create_preview(mode="simulated"):
             description = (
                 "SIMULATED moves, scores and timings. No engine search."
                 if mode == "simulated"
-                else "REAL installed Chipiron engine. Both games: 500 branches; 20 s wall / 12 s CPU."
+                else "REAL installed Chipiron engine. 500 branches by default; 20 s wall / 12 s CPU."
             )
             if request.path == "/morpion":
                 description = "HUMAN Morpion. Released rules; no AI or simulated evaluations."

@@ -9,10 +9,10 @@
 ('Coral','Neural evaluation','Provides PyTorch neural networks and tools for turning position features into evaluation scores.','The application supplies the game-specific features, training data and learning objective.','coral'),
 ('Atomheart','Game environments','A collection of game environments: positions, legal moves, rule enforcement and outcomes.','It includes chess, checkers, Morpion Solitaire and Nim. Search algorithms use these environments to apply moves and inspect the resulting positions.','atomheart'),
 ('Valanga','Shared interfaces','Defines the Python interfaces that game environments, search and evaluators use to work together.','These describe how to read a position, list its legal actions and report an outcome, without requiring each game to inherit from one base class.','valanga'),
-('Parsley','Script configuration','Reads command-line arguments, YAML files and defaults into typed Python settings.','Scripts define their options once, then use the same settings for players, training and experiments.','parsley')
+('Parsley','Script configuration','Combines command-line arguments, YAML and defaults into Python dataclasses. Built on argparse, PyYAML and dacite.','Scripts define their options once, then use the same settings for players, training and experiments.','parsley')
 ] %}
 <article class="project-card project-{{ name|lower }}"><img src="{{ url_for('static', filename='family/brand/' + name + '.svg') }}" width="80" height="90" alt=""><p class="eyebrow">{{ role }}</p><h2>{{ name }}</h2><p>{{ description }}</p><p class="fine">{{ example }}</p><a href="https://github.com/victorgabillon/{{ repository }}">Explore {{ name }}</a></article>
 {% endfor %}
 </div>
-<p class="fine">Research dashboards and experiment files stay in the local research environment. This public site runs genuine engine replies and does not expose private experiments.</p>
+
 {% endblock %}

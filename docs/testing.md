@@ -10,7 +10,7 @@ python -m scripts.check_dependencies
 ruff check --no-fix .
 ruff format --check .
 git diff --check
-timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py tests/test_build_cache.py tests/test_phase_timings.py
+timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py tests/test_build_cache.py tests/test_phase_timings.py tests/test_search_budget_probe.py
 timeout 65 node tests/browser-smoke.mjs
 ```
 
@@ -36,6 +36,7 @@ can use an already installed `ws`). Override `CHROME_BIN` and `PYTHON` if needed
 It starts its own loopback server and labels delayed legal replies and special
 positions as fixtures. It checks click, drag handlers, keyboard, promotion,
 full multi-jumps, last-move paths, terminal display, retry, undo/reset races,
+local two-person play and one-at-a-time engine turns with stop/visibility cancellation,
 preserving independent games across switching and background replies, an already
 selected game, board-adjacent mobile feedback, expandable
 timing explanations and 320/1100-pixel
@@ -165,7 +166,7 @@ are verified during authorized setup; offline checks do not prove cloud executio
 
 Human Morpion checks use released Atomheart rules without a search. Browser checks
 cover on-board keyboard and touch choices, nonoverlapping 44px handles for row,
-diagonal, crossing and five-line practice positions, orange-dot confirmation,
+diagonal, crossing and five-line practice positions, immediate line play, five-dot miniatures for 3–8 actual alternatives,
 5T/5D save isolation, replay numbering, demonstrated provenance and stale-request
 cancellation. For a Morpion-only source edit, `BROWSER_SCOPE=morpion` runs just
 that section of the existing browser check and labels the receipt as partial;

@@ -82,8 +82,8 @@ def create_app(config: dict | None = None) -> Flask:
         position = build_position(game, moves)
         if position.response()["outcome"]:
             raise InvalidGame("The game has finished.")
-        if position.turn != "black":
-            raise InvalidGame("It is White's turn; play a legal move first.")
+        if position.turn == "white" and options.get("search_budget", 500) != 500:
+            raise InvalidGame("White engine moves currently support search_budget 500 only.")
         result = app.config["SEARCH"](game, moves, **options)
         position.push(result["move"])
         payload = position.response()

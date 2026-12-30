@@ -11,19 +11,20 @@
   <p id="error" role="alert" hidden></p>
 </div>
 <section class="board-panel" aria-label="Game board">
-  <div class="player"><span class="pip dark" aria-hidden="true"></span><strong>Chipiron · Black</strong></div>
+  <div class="player"><span class="pip dark" aria-hidden="true"></span><strong id="black-player">Chipiron · Black</strong></div>
   <div class="board-frame"><div id="board" role="group" aria-label="Game board" aria-description="Use the arrow keys to move between squares. Press Enter to select." aria-busy="true"></div><div id="preview-board" role="img" aria-label="Candidate position preview" hidden></div></div>
   <div id="candidate-preview" hidden><div class="preview-navigation"><button type="button" id="return-to-game">Return to game</button><div class="preview-steppers"><button type="button" id="previous-candidate" aria-label="Previous candidate">‹</button><strong id="preview-title">Position preview</strong><button type="button" id="next-candidate" aria-label="Next candidate">›</button></div></div><p id="preview-status" class="fine" role="status" aria-live="polite"></p><p id="preview-error" class="fine" role="alert" hidden></p></div>
-  <div class="player lower"><span class="pip light" aria-hidden="true"></span><strong>You · White</strong><button type="button" class="text-button" id="flip">⇅ Flip board</button></div>
+  <div class="player lower"><span class="pip light" aria-hidden="true"></span><strong id="white-player">You · White</strong><button type="button" class="text-button" id="flip">⇅ Flip board</button></div>
   <p id="last-move" class="last-move" hidden></p>
-  <div class="controls"><button type="button" id="undo" disabled>↶ Undo</button><button type="button" id="reset">New game</button><button type="button" id="retry" class="primary" hidden>Retry engine move</button></div>
+  <label class="play-mode-label" for="play-mode">Players <select id="play-mode"><option value="human-engine">You vs Chipiron</option><option value="human-human">Two people · same device</option><option value="engine-engine">Chipiron vs Chipiron · one move at a time</option></select></label>
+  <div class="controls"><button type="button" id="undo" disabled>↶ Undo</button><button type="button" id="reset">New game</button><button type="button" id="engine-step" class="primary" hidden>Play next engine move</button><button type="button" id="stop-search" hidden>Stop</button><button type="button" id="retry" class="primary" hidden>Retry engine move</button></div>
   <noscript><p>This board needs JavaScript to display the server’s legal moves.</p></noscript>
 </section>
 <aside>
   <section class="education" aria-labelledby="education-title">
     <div class="between"><h3 id="education-title"><img class="section-mascot" src="{{ url_for('static', filename='family/brand/Anemone.svg') }}" alt=""> Move explorer</h3><span class="tag">Optional</span></div>
     <label class="evidence-opt-in"><input type="checkbox" id="include-evidence" aria-label="Show the engine’s estimates with its next replies"> <span>Include estimates</span></label>
-    <p class="fine" id="evidence-hint">Turn on before your next move. Explore its estimates without another search.</p>
+    <p class="fine" id="evidence-hint">Turn on before the next engine move. Explore its estimates without another search.</p>
     <details id="candidate-panel" open hidden>
       <summary>What else did Chipiron consider?</summary>
       <p class="fine" id="candidate-context"></p>
@@ -31,15 +32,15 @@
       <p class="fine" id="evaluation-scale"></p>
       <div class="comparison-key" aria-hidden="true"><span>← Black</span><span>0</span><span>White →</span></div>
       <p class="fine" id="comparison-scale">Relative estimate scale · not win probabilities.</p>
-      <div class="candidate-heading"><span>Played first · then lowest score</span><span>Reported value</span></div>
+      <div class="candidate-heading"><span id="candidate-order">Played first · then lowest score</span><span>Reported value</span></div>
       <div id="candidate-list" role="group" aria-label="Evaluated candidate moves"></div>
       <button type="button" class="text-button" id="show-candidates" hidden>Show more evaluated moves</button>
       <p class="fine" id="candidate-coverage"></p>
       <details class="evaluation-notes"><summary>How to read these estimates</summary>
       <p class="fine" id="root-evaluation" hidden></p>
         <p>Bars compare estimates around zero, scaled to the largest absolute estimate in this reported set, including moves behind “Show all”. The scale changes between positions. A zero score alone does not prove a draw. Proven results are labelled separately and are not plotted as estimates.</p>
-        <p>The played move stays first; other moves are ordered by their reported score, lowest first. This is a display order, not a reconstruction of the engine’s decision rule. Equal scores keep their original order.</p>
-        <p>Chipiron plays Black, so lower estimates generally favour its side. These are the engine’s current assessments of the reported continuations, not every legal move. A missing move has no reported evaluation; it is not necessarily worse.</p>
+        <p>The played move stays first; other moves are ordered by their reported score: highest first for White, lowest first for Black. This is a display order, not a reconstruction of the engine’s decision rule. Equal scores keep their original order.</p>
+        <p>Higher estimates generally favour White; lower estimates generally favour Black. These are the engine’s current assessments of the reported continuations, not every legal move. A missing move has no reported evaluation; it is not necessarily worse.</p>
         <p>An estimate is an informed guess: the search checks only some continuations and can miss a good reply. It is not a win probability or a guarantee. All numbers use White’s perspective, even when Black is choosing: positive favours White and negative favours Black.</p>
         <p>Each ordinary score is labelled “estimate”. A “game-ending result” comes from a finished position; a “proven continuation” means the engine reports a forced outcome within the game rules. These labels use the engine’s evidence, not the size of the number. Rounded scores alone do not fully explain the chosen move.</p>
         <p>This panel uses values returned by the released engine. It does not report a principal variation, search depth or the number of explored positions.</p>
@@ -66,7 +67,7 @@
     <table><thead><tr><th scope="col">#</th><th scope="col">White</th><th scope="col">Black</th></tr></thead><tbody id="history"></tbody></table>
     <p id="empty-history" class="fine">Your first move starts the game.</p>
   </details>
-  <details><summary><img class="section-mascot" src="{{ url_for('static', filename='family/brand/Atomheart.svg') }}" alt=""> Rules &amp; limits</summary><p id="rules">Standard chess. Available threefold-repetition and 50-move draws are automatically claimed. Full move history is preserved.</p><p>One admitted search per web worker, a default 500-branch stopping threshold, and a 20-second wall limit. Games stop at 512 half-moves; that limit is an interruption, not a rules draw.</p></details>
+  <details><summary><img class="section-mascot" src="{{ url_for('static', filename='family/brand/Atomheart.svg') }}" alt=""> Rules &amp; limits</summary><p id="rules">Standard chess. Available threefold-repetition and 50-move draws are automatically claimed. Full move history is preserved.</p><p>One admitted search per web worker, a default 500-branch stopping threshold, and a 20-second wall limit. Two people share this device; each engine-versus-engine click requests just one move, with no autoplay. Stop discards an unfinished reply; the server keeps its existing search deadline. Games stop at 512 half-moves; that limit is an interruption, not a rules draw.</p></details>
 </aside>
 </div>
 <dialog id="choice-dialog" aria-labelledby="choice-title"><h2 id="choice-title">Choose your move</h2><div id="choices"></div><button type="button" id="cancel-choice">Cancel</button></dialog>

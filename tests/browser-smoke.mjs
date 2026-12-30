@@ -323,6 +323,10 @@ try {
   await click('[data-game="chess"]');
   await click('[data-game="checkers"]');
   await wait("document.querySelectorAll('#board .last').length===3 && document.getElementById('status').textContent.startsWith('Game over')", "selected game preserves terminal position");
+  await evaluate("document.getElementById('play-mode').value='engine-engine';document.getElementById('play-mode').dispatchEvent(new Event('change'))");
+  if (!await evaluate("document.getElementById('engine-step').disabled && document.getElementById('status').textContent.startsWith('Game over')")) throw Error('Terminal engine mode permits another turn');
+  await evaluate("document.getElementById('play-mode').value='human-engine';document.getElementById('play-mode').dispatchEvent(new Event('change'))");
+  checks.push('terminal engine mode refuses further steps');
   await evaluate("window.fetch=window.originalFetch");
   await click('[data-game="chess"]');
   await wait("document.getElementById('board').getAttribute('aria-busy')==='false'", "switch restores the independent chess session");
@@ -466,6 +470,78 @@ try {
   await click('#include-evidence');
   await click('#reset');
   await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", "candidate fixture cleanup restores ordinary play");
+  const setMode = async mode => evaluate(`document.getElementById('play-mode').value='${mode}';document.getElementById('play-mode').dispatchEvent(new Event('change'))`);
+  for (const game of ['chess','checkers']) {
+    await click(`[data-game="${game}"]`);
+    await click('#reset');
+    await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", `${game} mode test starts from initial position`);
+    await setMode('human-human');
+    const searches = await evaluate('window.gameplayRequests.length');
+    const played = [];
+    for (const side of ['White','Black']) {
+      const position = await evaluate(`fetch('/api/position',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:'${game}',moves:${JSON.stringify(played)}})}).then(r=>r.json())`);
+      const legal = position.legal_moves[0];
+      for (const square of legal.path) await click(`[data-square="${square}"]`);
+      played.push(legal.name);
+      await wait(`document.getElementById('move-count').textContent==='${played.length} half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'`, `${game} local ${side} plays its legal complete path`);
+    }
+    if (await evaluate('window.gameplayRequests.length') !== searches) throw Error('Local two-person play launched an engine search');
+    await click('#undo');
+    await wait("document.getElementById('move-count').textContent==='1 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", `${game} local undo removes one turn`);
+    await click('#reset');
+    await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", `${game} reset before explicit engine turns`);
+    await setMode('engine-engine');
+    if (await evaluate('window.gameplayRequests.length') !== searches) throw Error('Selecting engine mode autoplayed');
+    if (!await evaluate("document.getElementById('search-budget').value==='500' && document.getElementById('search-budget-control').hidden")) throw Error('Engine mode exposed an unqualified side budget');
+    for (const ply of [1,2]) {
+      await evaluate("document.getElementById('engine-step').click();document.getElementById('engine-step').click()");
+      await wait(`document.getElementById('move-count').textContent==='${ply} half-moves' && !document.getElementById('engine-step').disabled`, `${game} explicit engine turn ${ply} completes once`);
+      if (await evaluate('window.gameplayRequests.length') !== searches + ply) throw Error('Engine turn dispatched duplicate or automatic search');
+    }
+    await click('#engine-step');
+    await wait("!document.getElementById('stop-search').hidden", `${game} active engine step can be stopped`);
+    await click('#stop-search');
+    await new Promise(r=>setTimeout(r,950));
+    if (!await evaluate("document.getElementById('move-count').textContent==='2 half-moves' && !document.getElementById('engine-step').disabled")) throw Error('Stopped reply changed game');
+    await click('#engine-step');
+    await evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden");
+    await new Promise(r=>setTimeout(r,950));
+    if (!await evaluate("document.getElementById('move-count').textContent==='2 half-moves' && !document.getElementById('engine-step').disabled")) throw Error('Hidden engine turn continued');
+    await evaluate("window.failedStepFetch=window.fetch;window.failedStepCalls=0;window.fetch=(url,options)=>url==='/api/move'?(window.failedStepCalls++,Promise.resolve(new Response(JSON.stringify({error:'fixture refusal'}),{status:503}))):window.failedStepFetch(url,options)");
+    await click('#engine-step');
+    await wait("!document.getElementById('error').hidden && !document.getElementById('engine-step').disabled", `${game} failed engine step stops with its accepted position`);
+    await new Promise(r=>setTimeout(r,150));
+    if (!await evaluate("window.failedStepCalls===1 && document.getElementById('move-count').textContent==='2 half-moves'")) throw Error('Failed engine step retried or changed history');
+    await evaluate('window.fetch=window.failedStepFetch');
+    await click('#engine-step');
+    await setMode('human-human');
+    await new Promise(r=>setTimeout(r,950));
+    if (!await evaluate("document.getElementById('move-count').textContent==='2 half-moves' && document.getElementById('engine-step').hidden")) throw Error('Mode change retained a stale engine reply');
+    checks.push(`${game}: no autoplay; one request per click; stop, hidden and mode changes discard stale replies`);
+  }
+  await click('[data-game="chess"]');
+  if (!await evaluate("document.getElementById('play-mode').value==='human-human' && document.getElementById('move-count').textContent==='2 half-moves'")) throw Error('Modes or histories leaked between games');
+  await click('#reset');
+  await wait("document.getElementById('move-count').textContent==='0 half-moves' && document.getElementById('board').getAttribute('aria-busy')==='false'", 'mode fixtures reset chess');
+  await setMode('engine-engine');
+  await click('#include-evidence');
+  await evaluate(`window.sideFetch=window.fetch;window.fetch=async (url,options)=>{
+    const response=await window.sideFetch(url,options);
+    if(url!=='/api/move'||!response.ok)return response;
+    const data=await response.json(),body=JSON.parse(options.body);
+    const before=await window.sideFetch('/api/position',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:body.game,moves:body.moves})}).then(r=>r.json());
+    data.search.evidence={schema_version:1,source:'released_recommendation',game:body.game,moves:body.moves,perspective:'white',scale:'fixture',candidates:before.legal_moves.slice(0,4).map((m,i)=>({move:m.name,label:m.label,selected:m.name===data.moves.at(-1),value:{score:[0,-.25,.25,.25][i],certainty:'estimate'}}))};
+    return new Response(JSON.stringify(data),{status:200,headers:{'Content-Type':'application/json'}});
+  }`);
+  for(const [side,order] of [['White','highest'],['Black','lowest']]) {
+    await click('#engine-step');
+    await wait(`!document.getElementById('candidate-panel').hidden && document.getElementById('candidate-context').textContent.includes('${side}’s') && document.getElementById('candidate-order').textContent.includes('${order}')`, `${side} engine evidence names and orders the actual mover`);
+    const values=await evaluate("[...document.querySelectorAll('.candidate-row')].filter(e=>e.dataset.selected==='false').map(e=>Number(e.dataset.score))");
+    if(values.some((v,i)=>i>0 && (side==='White'?v>values[i-1]:v<values[i-1])))throw Error('Wrong mover score ordering');
+  }
+  await evaluate('window.fetch=window.sideFetch');
+  await click('#include-evidence');
+  await setMode('human-engine');
   for (const [width, name] of [ [ 1100, "desktop" ], [ 320, "mobile" ] ]) {
     await send("Emulation.setDeviceMetricsOverride", {
       width: width,
@@ -475,6 +551,7 @@ try {
     });
     const size = await evaluate("({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight})");
     if (size.width > width) throw Error(`${name} overflows: ${size.width}`);
+    if (!await evaluate("document.getElementById('play-mode').getBoundingClientRect().height>=44")) throw Error(`${name} player selector has a small touch target`);
     const shot = await send("Page.captureScreenshot", {
       format: "png",
       captureBeyondViewport: true,
@@ -496,9 +573,6 @@ try {
   await evaluate("window.morpionSearches=0;window.morpionFetch=window.fetch;window.fetch=(url,options)=>{if(url==='/api/move')window.morpionSearches++;return window.morpionFetch(url,options)};document.querySelector('.morpion-hint').focus()");
   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'});
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
-  await wait("document.activeElement.matches('[data-line-choice], [data-confirm]') && document.querySelector('.morpion-choice-layer')", "Morpion keyboard dot selection opens on-board choices");
-  if (await evaluate("Boolean(document.querySelector('[data-line-choice]'))")) await tapBoard('[data-line-choice]');
-  await tapBoard('[data-confirm]');
   await wait("document.getElementById('morpion-count').textContent==='1' && document.getElementById('morpion-best').textContent==='1' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Morpion commits one real legal move and saves only the local human game");
   await click('#morpion-undo');
   await wait("document.getElementById('morpion-count').textContent==='0' && !document.getElementById('morpion-redo').disabled", "Morpion undo preserves redo history");
@@ -514,11 +588,16 @@ try {
   for (const count of [1, 2]) {
     await tapBoard('.morpion-hint');
     if (await evaluate("Boolean(document.querySelector('[data-line-choice]'))")) await tapBoard('[data-line-choice]');
-  await tapBoard('[data-confirm]');
     await wait(`document.getElementById('morpion-count').textContent==='${count}' && document.getElementById('morpion-best').textContent==='${count}' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'`, `5D move ${count} is accepted by the released rules`);
   }
   await send('Page.reload');
   await wait("document.getElementById('morpion-variant')?.value==='5D' && !document.getElementById('morpion-resume').hidden && document.getElementById('morpion-best').textContent==='2' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "5D selection, saved game and independent best survive reload");
+  for (const [name,count,moves] of [['diagonal',2,5],['3',3,7],['4',4,14],['five',5,7],['6',6,24],['7',7,26],['8',8,23]]) {
+    await click(`[data-morpion-practice="${name}"]`);
+    await wait(`document.querySelectorAll('[data-line-choice]').length===${count} && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'`, `5D exposes ${count} actual alternatives on mobile`);
+    await tapBoard(`[data-line-choice="${count-1}"]`,true);
+    await wait(`document.getElementById('morpion-count').textContent==='${moves+1}' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'`, `5D choice among ${count} plays immediately`);
+  }
   await click('#morpion-resume');
   await wait("document.getElementById('morpion-count').textContent==='2' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "5D saved history is revalidated under 5D");
   await evaluate("document.getElementById('morpion-variant').value='5T';document.getElementById('morpion-variant').dispatchEvent(new Event('change'))");
@@ -535,10 +614,11 @@ try {
   await wait("document.getElementById('morpion-position-label').textContent.startsWith('5T') && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Board-choice practice begins in the requested 5T rules");
   for (const width of [1280, 360]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<600});
-    for (const [name, count, moves] of [['row',2,1],['diagonal',2,5],['cross',2,6],['five',5,7]]) {
+    for (const [name, count, moves] of [['row',2,1],['diagonal',2,5],['cross',2,6],['five',5,7],['3',3,7],['4',4,14],['6',6,24],['7',7,26],['8',8,23]]) {
       await click(`[data-morpion-practice="${name}"]`);
       await wait(`document.querySelectorAll('[data-line-choice]').length===${count} && document.getElementById('morpion-count').textContent==='${moves}' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'`, `${name} shows ${count} actual legal on-board alternatives at ${width}px`);
-      if (!await evaluate("!document.getElementById('morpion-choice') && !document.getElementById('morpion-draw') && document.querySelector('[data-confirm]').getAttribute('aria-disabled')==='true'")) throw Error('A dropdown or premature confirmation remains');
+      if (!await evaluate("!document.getElementById('morpion-choice') && !document.getElementById('morpion-draw') && !document.querySelector('[data-confirm]')")) throw Error('A dropdown or premature confirmation remains');
+      if (count > 2 && !await evaluate("[...document.querySelectorAll('[data-line-choice]')].every(e=>e.querySelector('g').querySelectorAll('circle').length===5)")) throw Error('Each dense choice must show a five-dot diagram');
       const handles = await evaluate("[...document.querySelectorAll('[data-line-choice]')].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})");
       for (let i=0;i<handles.length;i++) {
         if (handles[i].w < 43 || handles[i].h < 43) throw Error(`Small touch target: ${name},${width}`);
@@ -547,15 +627,15 @@ try {
           if (Math.hypot(a.x+a.w/2-b.x-b.w/2,a.y+a.h/2-b.y-b.h/2)<(a.w+b.w)/2-2) throw Error(`Overlapping handles: ${name},${width},${i},${j}`);
         }
       }
-      await tapBoard(`[data-line-choice="${count-1}"]`,width<600);
-      await wait(`document.querySelector('[data-line-choice="${count-1}"]').getAttribute('aria-pressed')==='true' && document.getElementById('morpion-count').textContent==='${moves}' && document.querySelector('[data-confirm]').getAttribute('aria-disabled')==='false'`, `${name} selection previews without drawing at ${width}px`);
-      if (name==='row' || name==='five') {
+      await evaluate(`document.querySelector('[data-line-choice="${count-1}"]').focus()`);
+      await wait(`document.querySelector('.morpion-choice-preview path') && document.getElementById('morpion-count').textContent==='${moves}'`, `${name} focus previews without playing at ${width}px`);
+      if (name==='row' || name==='five' || name==='8') {
         await evaluate("document.getElementById('morpion-viewport').scrollIntoView({block:'center'})");
         const shot=await send('Page.captureScreenshot',{format:'png'});
         fs.writeFileSync(path.join(output,`morpion-choice-${name}-${width}.png`),Buffer.from(shot.data,'base64'));
       }
-      await tapBoard('[data-confirm]',width<600);
-      await wait(`document.getElementById('morpion-count').textContent==='${moves+1}' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false' && document.getElementById('morpion-best').textContent==='1'`, `${name} orange-dot confirmation submits one legal move without changing the saved best`);
+      await tapBoard(`[data-line-choice="${count-1}"]`,width<600);
+      await wait(`document.getElementById('morpion-count').textContent==='${moves+1}' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false' && document.getElementById('morpion-best').textContent==='1'`, `${name} one tap on a letter plays exactly one move without changing the saved best`);
       await click('#morpion-undo');
       await wait(`document.getElementById('morpion-count').textContent==='${moves}' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'`, `${name} practice move can be undone`);
     }
@@ -563,22 +643,33 @@ try {
   await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
   await click('[data-morpion-practice="five"]');
   await wait("document.querySelectorAll('[data-line-choice]').length===5 && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Five-choice resize starts from desktop");
-  await tapBoard('[data-line-choice="4"]');
+  await evaluate(`document.querySelector('[data-line-choice="4"]').focus()`);
   await send('Emulation.setDeviceMetricsOverride',{width:360,height:900,deviceScaleFactor:1,mobile:true});
-  await wait("[...document.querySelectorAll('[data-line-choice]')].every(e=>e.getBoundingClientRect().width>=43) && document.querySelector('[data-line-choice=\"4\"]').getAttribute('aria-pressed')==='true'", "Resizing an open choice keeps touch targets and the selected move");
+  await wait("[...document.querySelectorAll('[data-line-choice]')].every(e=>e.getBoundingClientRect().width>=43) && document.activeElement.dataset.lineChoice==='4' && document.getElementById('morpion-count').textContent==='7'", "Resizing an open choice keeps touch targets and keyboard preview without playing");
   await click('[data-morpion-practice="row"]');
   await wait("document.querySelectorAll('[data-line-choice]').length===2 && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Keyboard practice opens two choices");
-  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'b',code:'KeyB',text:'b'});
-  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'b',code:'KeyB'});
-  if (!await evaluate("document.querySelector('[data-line-choice=\"1\"]').getAttribute('aria-pressed')==='true'")) throw Error('Keyboard letter did not choose B');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight'});
+  if (!await evaluate("document.activeElement.matches('[data-line-choice]') && document.getElementById('morpion-count').textContent==='1'")) throw Error('Arrows must preview only');
   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape'});
   if (!await evaluate("!document.querySelector('.morpion-choice-layer') && document.activeElement.matches('.morpion-hint') && document.getElementById('morpion-count').textContent==='1'")) throw Error('Escape did not cancel without drawing');
-  if (!await evaluate("document.querySelector('[data-point=\"0,-2\"] text').textContent==='2'")) throw Error('The green dot must count both real alternatives');
+  if (!await evaluate(`(() => {
+    const spot = document.querySelector('[data-point="0,-2"]');
+    const count = spot.querySelector('text'), ring = spot.querySelector('circle');
+    return count.textContent === '2' && +count.getAttribute('x') > +ring.getAttribute('cx') && +count.getAttribute('y') < +ring.getAttribute('cy');
+  })()`)) throw Error('The count must sit above and to the right of the spot');
+  await tapBoard('[data-point="0,-2"]',true);
+  await wait("document.querySelectorAll('[data-line-choice]').length===2 && document.getElementById('morpion-count').textContent==='1'", "A tap on a raised-count spot only opens choices");
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'b',code:'KeyB',text:'b'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'b',code:'KeyB'});
+  await wait("document.getElementById('morpion-count').textContent==='2' && !document.querySelector('.morpion-choice-layer')", "The letter B immediately draws the chosen line");
   await click('[data-morpion-practice="row"]');
   await wait("document.querySelectorAll('[data-line-choice]').length===2 && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Practice can reopen after keyboard cancellation");
   await evaluate("document.getElementById('morpion-variant').value='5D';document.getElementById('morpion-variant').dispatchEvent(new Event('change'))");
-  await wait("document.getElementById('morpion-position-label').textContent.startsWith('5D') && document.getElementById('morpion-count').textContent==='1' && document.querySelector('[data-confirm]')?.getAttribute('aria-disabled')==='false' && !document.querySelector('[data-line-choice]') && document.getElementById('morpion-best').textContent==='2'", "The same row has one line under real 5D rules; practice preserves its saved best");
+  await wait("document.getElementById('morpion-position-label').textContent.startsWith('5D') && document.getElementById('morpion-count').textContent==='1' && !document.querySelector('[data-confirm]') && document.querySelector('[data-point=\"0,-2\"]') && !document.querySelector('[data-line-choice]') && document.getElementById('morpion-best').textContent==='2'", "The same row has one line under real 5D rules; practice preserves its saved best");
+  await tapBoard('[data-point="0,-2"]', true);
+  await wait("document.getElementById('morpion-count').textContent==='2' && !document.querySelector('.morpion-choice-layer')", "A single tap plays the unique 5D line");
   await click('#morpion-resume');
   await wait("document.getElementById('morpion-count').textContent==='2' && document.getElementById('morpion-mode').textContent.includes('YOUR GAME') && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Resuming restores the human 5D save after practice");
   await click('#morpion-example');
@@ -595,7 +686,6 @@ try {
   await wait("document.getElementById('morpion-mode').textContent.includes('YOUR CONTINUATION') && document.querySelector('.morpion-hint')", "Morpion continuation branches from the current real position");
   await tapBoard('.morpion-hint');
   if (await evaluate("Boolean(document.querySelector('[data-line-choice]'))")) await tapBoard('[data-line-choice]');
-  await tapBoard('[data-confirm]');
   await wait("document.getElementById('morpion-count').textContent==='47' && document.getElementById('morpion-board').getAttribute('aria-busy')==='false'", "Morpion human continuation uses the released rules without an AI search");
   if (!await evaluate("document.getElementById('morpion-best').textContent==='1'")) throw Error('Demonstration continuation inflated fresh-game best');
   await evaluate("window.savedMorpionFetch=window.fetch;window.fetch=async (url,options)=>{if(url==='/static/morpion-example.json')await new Promise(r=>setTimeout(r,150));return window.savedMorpionFetch(url,options)};document.getElementById('morpion-example').click();document.getElementById('morpion-new').click()");

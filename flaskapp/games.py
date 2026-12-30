@@ -11,7 +11,7 @@ MAX_MOVE_LENGTH = 100
 DEFAULT_SEARCH_BUDGET = 500
 # Deployment gate: extend only after exact-image qualification for that game.
 # Candidate chess tiers 1000/2000/5000/10000 are deliberately not enabled.
-QUALIFIED_SEARCH_BUDGETS = {"chess": (500,), "checkers": (500,)}
+QUALIFIED_SEARCH_BUDGETS = {"chess": (500, 1000), "checkers": (500,)}
 
 
 class InvalidGame(ValueError):

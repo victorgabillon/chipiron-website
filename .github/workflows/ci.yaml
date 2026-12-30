@@ -49,7 +49,7 @@ jobs:
           ruff check --no-fix .
           ruff format --check .
           git diff --check
-          python -m scripts.phase_timings consumer_checks -- timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py tests/test_build_cache.py tests/test_phase_timings.py
+          python -m scripts.phase_timings consumer_checks -- timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py tests/test_build_cache.py tests/test_phase_timings.py tests/test_search_budget_probe.py
       - name: Installed wheel, assets, model and real engine without source imports
         run: |
           python -m scripts.phase_timings wheel_build -- python -c "from setuptools.build_meta import build_wheel; build_wheel('work/dist')"
@@ -73,7 +73,7 @@ jobs:
           LAYER_MATCHED_KEY: ${{ steps.layers.outputs.cache-matched-key }}
         run: python -m scripts.build_cache build
       - name: Test the actual production command offline
-        run: python -m scripts.phase_timings container_check -- timeout 150 python scripts/check_container.py "chipiron-website:$GITHUB_SHA"
+        run: python -m scripts.phase_timings container_check -- timeout 330 python scripts/check_container.py "chipiron-website:$GITHUB_SHA"
       - name: Preserve the tested main image for explicit later publication
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         run: |
@@ -115,6 +115,7 @@ jobs:
           path: |
             work/browser-receipt.json
             work/website-*.png
+            work/search-budget-receipt.json
             work/container-receipt.json
             work/package-receipt.json
             work/package-wheel.sha256

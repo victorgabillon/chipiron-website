@@ -67,7 +67,6 @@ def test_invalid_requests(app, payload):
 
 def test_turn_terminal_and_input_limits(app):
     client = app.test_client()
-    assert client.post("/api/move", json={"moves": []}).status_code == 400
     assert (
         client.post("/api/move", json={"moves": ["f2f3", "e7e5", "g2g4", "d8h4"]}).status_code
         == 400
@@ -94,7 +93,7 @@ def test_search_error_contract(app, error, code):
 
 @pytest.mark.parametrize("game", ["chess", "checkers"])
 @pytest.mark.parametrize(
-    "budget", [None, True, False, 500.0, "500", [], {}, -1, 0, 501, 1000, 2000, 5000, 10000]
+    "budget", [None, True, False, 500.0, "500", [], {}, -1, 0, 501, 2000, 5000, 10000]
 )
 def test_unqualified_or_malformed_budget_never_launches_search(app, game, budget):
     def unexpected(*_args, **_kwargs):
@@ -124,19 +123,33 @@ def test_budget_omission_preserves_callable_and_explicit_budget_is_forwarded(app
         assert response.json["search"]["tree_branch_limit"] == 500
     assert client.post("/api/position", json={"search_budget": 500}).status_code == 400
     page = client.get("/").data
-    assert b'data-budgets=\'{"checkers": [500], "chess": [500]}\'' in page
+    assert b'data-budgets=\'{"checkers": [500], "chess": [500, 1000]}\'' in page
 
 
 @pytest.mark.engine
 @pytest.mark.parametrize("game", ["chess", "checkers"])
-def test_released_engine_reply(app, game):
+@pytest.mark.parametrize("side", ["white", "black"])
+def test_released_engine_reply(app, game, side):
     first = build_position(game, []).legal()[0]["name"]
-    before = build_position(game, [first])
-    reply = app.test_client().post("/api/move", json={"game": game, "moves": [first]})
+    moves = [first] if side == "black" else []
+    before = build_position(game, moves)
+    reply = app.test_client().post("/api/move", json={"game": game, "moves": moves})
     assert reply.status_code == 200, reply.json
     result = reply.json
     assert result["moves"][-1] in {move["name"] for move in before.legal()}
-    assert result["turn"] == "white"
+    assert result["turn"] == ("white" if side == "black" else "black")
     assert result["search"]["elapsed_ms"] >= 0
     assert result["search"]["tree_branch_limit"] == 500
     assert result["search"]["request_ms"] >= result["search"]["elapsed_ms"]
+
+
+@pytest.mark.parametrize("game,moves", [("checkers", []), ("chess", [])])
+def test_1000_refused_outside_qualified_chess_black_contract(app, game, moves):
+    def unexpected(*args, **kwargs):
+        pytest.fail("Unqualified side/budget launched search")
+
+    app.config["SEARCH"] = unexpected
+    response = app.test_client().post(
+        "/api/move", json={"game": game, "moves": moves, "search_budget": 1000}
+    )
+    assert response.status_code == 400 and "search_budget" in response.json["error"]

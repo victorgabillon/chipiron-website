@@ -26,11 +26,20 @@ def test_deterministic_simulation_keeps_rules_and_budget_gate(game):
         for candidate in result["evidence"]["candidates"]
     )
     assert build_position(game, first.json["moves"]).response()["moves"] == first.json["moves"]
-    for budget in (1000, True, "500", 500.0, None):
+    for budget in (2000, True, "500", 500.0, None):
         assert (
             client.post("/api/move", json={**request, "search_budget": budget}).status_code == 400
         )
-    assert QUALIFIED_SEARCH_BUDGETS == {"chess": (500,), "checkers": (500,)}
+    candidate = client.post("/api/move", json={**request, "search_budget": 1000})
+    assert candidate.status_code == (200 if game == "chess" else 400)
+    if game == "chess":
+        assert candidate.json["search"]["simulated"]
+        assert candidate.json["search"]["tree_branch_limit"] == 1000
+    assert (
+        client.post("/api/move", json={**request, "moves": [], "search_budget": 1000}).status_code
+        == 400
+    )
+    assert QUALIFIED_SEARCH_BUDGETS == {"chess": (500, 1000), "checkers": (500,)}
 
 
 def test_loopback_origin_mode_and_production_boundaries():

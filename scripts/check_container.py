@@ -1,6 +1,7 @@
 """Test the actual default command, non-root user and two ports without networking."""
 
 import argparse
+import hashlib
 import json
 import signal
 import subprocess
@@ -26,12 +27,26 @@ def check_image(image):
     ]
     results = []
     bytecode = None
-    for port in (8080, 8091):
+    histories_path = (
+        Path(__file__).resolve().parents[1] / "docs/review/search-budget-histories.json"
+    )
+    histories = json.loads(histories_path.read_text())["histories"]
+    assert [(h["name"], len(h["moves"])) for h in histories] == [
+        ("opening", 1),
+        ("developed", 15),
+        ("reduced_material", 57),
+    ]
+    budget_results = []
+    cases = [(8080, None), (8091, None)] + [
+        (8080, (history, budget)) for history in histories for budget in (500, 1000)
+    ]
+    for port, budget_case in cases:
         start = time.monotonic()
         container = f"chipiron-website-check-{uuid.uuid4().hex}"
         try:
             docker(
                 "run",
+                "--pull=never",
                 "--name",
                 container,
                 "--detach",
@@ -75,6 +90,42 @@ while True:
                         "'torch_bytecode_files':len(list(p.rglob('*.pyc')))}))",
                     )
                 )
+            if budget_case is not None:
+                history, budget = budget_case
+                script = Path(__file__).with_name("check_search_budgets.py").read_text()
+                result = json.loads(
+                    docker(
+                        "exec",
+                        "-i",
+                        container,
+                        "python",
+                        "-",
+                        f"http://127.0.0.1:{port}",
+                        commit,
+                        json.dumps(history),
+                        str(budget),
+                        hashlib.sha256(
+                            histories_path.parents[2].joinpath("requirements.lock").read_bytes()
+                        ).hexdigest(),
+                        input=script,
+                    )
+                )
+                peak = int(docker("exec", container, "cat", "/sys/fs/cgroup/memory.peak"))
+                assert peak < 768 * 1024**2
+                budget_results.append({"cgroup_peak_bytes": peak, **result})
+                Path("work/search-budget-receipt.json").write_text(
+                    json.dumps(
+                        {
+                            "status": "partial" if len(budget_results) < 6 else "passed",
+                            "image_id": description["Id"],
+                            "website_commit": commit,
+                            "results": budget_results,
+                        },
+                        indent=2,
+                    )
+                    + "\n"
+                )
+                continue
             script = Path(__file__).with_name("check_service.py").read_text()
             result = json.loads(
                 docker(
@@ -86,6 +137,7 @@ while True:
                     f"http://127.0.0.1:{port}",
                     commit,
                     "--concurrent",
+                    "--both-sides",
                     "--evidence",
                     "--family-assets",
                     "--morpion",
@@ -97,12 +149,32 @@ while True:
             results.append(
                 {"port": port, "ready_ms": ready_ms, "cgroup_peak_bytes": peak, **result}
             )
+        except BaseException as error:
+            if budget_case is not None:
+                Path("work/search-budget-receipt.json").write_text(
+                    json.dumps(
+                        {
+                            "status": "failed",
+                            "image_id": description["Id"],
+                            "website_commit": commit,
+                            "failed_history": budget_case[0]["name"],
+                            "failed_budget": budget_case[1],
+                            "error_type": type(error).__name__,
+                            "results": budget_results,
+                            "failure_detail": "Retained in the hosted operation log",
+                        },
+                        indent=2,
+                    )
+                    + "\n"
+                )
+            raise
         finally:
             # Only the disposable container created by this invocation is retired.
             try:
                 print(docker("logs", container), file=sys.stderr)
             finally:
                 docker("rm", "--force", container)
+    assert len(budget_results) == 6
     return {
         "image_id": description["Id"],
         "image_size_bytes": description["Size"],
@@ -112,6 +184,7 @@ while True:
         "memory_limit_mib": 768,
         "bytecode": bytecode,
         "results": results,
+        "search_budget_qualification": budget_results,
     }
 
 

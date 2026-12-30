@@ -66,6 +66,7 @@ def test_source_copy_reuses_dependencies_but_build_still_consumes_current_contex
         "tests/test_api.py",
         "tests/test_search.py",
         "tests/test_morpion.py",
+        "tests/test_search_budget_probe.py",
         "scripts/check_installed.py",
         "tests/browser-smoke.mjs",
         "scripts/check_container.py",
@@ -73,7 +74,7 @@ def test_source_copy_reuses_dependencies_but_build_still_consumes_current_contex
     ):
         assert required in checks
     assert "BROWSER_SCOPE" not in checks
-    assert "timeout 90" in checks and "timeout 60" in checks and "timeout 150" in checks
+    assert "timeout 90" in checks and "timeout 60" in checks and "timeout 330" in checks
 
 
 @pytest.mark.parametrize(

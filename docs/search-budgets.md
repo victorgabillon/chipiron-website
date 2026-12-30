@@ -1,133 +1,56 @@
 # Search budget contract and qualification gate
 
-`POST /api/move` accepts optional `search_budget`: an integer branch stopping
-threshold. Omission retains 500. The source allowlist `QUALIFIED_SEARCH_BUDGETS`
-in `flaskapp/games.py` enables **only 500 for chess and checkers**. Chess candidates
-1000, 2000, 5000 and 10000 are not supported deployment choices yet. Checkers
-requires its own qualification before any extension. No environment variable,
-HTTP field or UI choice can override this gate.
+`POST /api/move` accepts optional integer `search_budget`, default 500. The candidate
+allows chess 500/1000 for Black and 500 for White; checkers remains 500 for both
+sides. Deployment requires the complete exact-image matrix described below. An
+unqualified or failed candidate must not be published as a supported tier.
+2000/5000/10000 remain refused. Branch thresholds are not strength, depth, latency
+or completed-work promises.
 
-HTTP, process owner, worker IPC and the recommendation boundary validate the
-same allowlist. Null, booleans, floats, strings, unsupported values and unknown
-fields are rejected; `/api/position` accepts no budget. HTTP returns 400 before
-admission. Worker IPC rejects invalid frames before invoking the engine. A
-result with a missing or mismatched `tree_branch_limit` kills/reaps the worker;
-the next request starts a new worker. The limit reports the configured threshold,
-not completed branches. Completed work and stopping reason are not inferred.
-
-Each game keeps its own selected budget. The browser sends the selected integer
-for each move, disables changes while that game is busy and shows the returned
-threshold with that game's completed response. Undo/reset preserve the preference
-and invalidate stale replies through the existing session epoch. The default
-one-choice selector is disabled. Branch thresholds promise no strength, depth,
-latency or monotonic improvement.
+The browser offers chess 1000 only in human-versus-Chipiron mode. Two-person and
+one-step engine-versus-engine modes use 500. Switching modes retains the position
+and resets the effort to 500; each game keeps independent preferences/history.
+The server refuses White-side 1000 before search admission. Other malformed and
+unsupported budgets are rejected at HTTP, owner, IPC and recommendation boundaries.
+A mismatched returned threshold kills/reaps the worker before a later request.
 
 The pinned engine/model/evaluators, history, seed 0, one admitted search per web
-worker, 20-second owner deadline, 12-second cumulative CPU allowance, process
-recycling and kill/reap behavior are unchanged. The deadline includes worker
-startup; reaping can add up to two seconds. CPU soft limits use
-`ceil(consumed process CPU) + 12` and rearm after preload; they do not prove a
-strict 12.000-second end-to-end ceiling. Peak RSS is process-lifetime high-water.
+worker, 20-second owner deadline, 12-second cumulative CPU allowance, recycling and
+kill/reap behavior are unchanged. The deadline includes startup; reaping can add
+up to two seconds. CPU soft limits use `ceil(consumed process CPU) + 12` and rearm
+after preload; this does not prove a strict 12.000-second end-to-end ceiling.
+Peak RSS is process-lifetime high-water. Counters and stopping reason remain unknown.
 
-## Local evidence and the next real-image milestone
+## Exact-image qualification
 
-Fake-process and browser fixtures prove validation, forwarding, limits, session
-isolation and recovery. Their second chess choice is deliberately confined to
-tests; no engine performance or higher tier is qualified. Tests must use the
-approved website environment; do not install dependencies or load an image to
-run these fixtures. Retain the exact source/tool identities with the test receipt.
+Ordinary CI uses `scripts/check_container.py` and the existing disposable-container
+cleanup. It first retains both-port real-engine, assets, both-side 500 replies,
+concurrency refusal and identity/recovery gates. It then starts six fresh containers
+from that same image: three fixed [full histories](review/search-budget-histories.json)
+(opening, developed and reduced material) × 500/1000. Each gets one fresh response
+and one identical warm repeat, for exactly 12 matrix searches. These histories
+leave Black to move with no automatic draw; no arbitrary FEN reaches the API.
 
-The owner-provided `chipiron-budgets.sh` is a reviewed research script, not
-qualification. Preserve it byte-for-byte. Its BRANCH_LIMITS monkeypatch
-does not implement the new request contract. Before any authorized real run,
-adapt its intent through `scripts/check_container.py` and the existing disposable
-container cleanup/supervision pattern, using explicit `search_budget` HTTP requests.
-Do not silently enable tiers in a production build. An authorized qualification
-candidate can extend the reviewed chess allowlist, but that exact image must pass
-before it is eligible for deployment.
+`scripts/check_search_budgets.py` runs inside the network-disabled image, refuses
+non-loopback URLs, verifies installed origins and pinned versions, and records
+requested/returned threshold, legal action, full history, import/setup/selection/
+worker/owner/HTTP timings, job CPU and lifetime RSS. Positive then zero import time
+checks the fresh/warm lifecycle. Each pair tests unsupported tiers, White-side and
+checkers 1000 refusal, unchanged session and identity without additional searches.
+The existing fault regressions retain timeout/cancellation/CPU/kill/reap assertions.
 
-Smallest proposed first stage (not authorized or executed by this change):
+Every container uses `--pull=never`, the existing non-root production command,
+one CPU, 768 MiB, 64 PIDs, 32 MiB tmpfs, no network and the existing removal-on-exit
+handler. The whole container gate has a 330-second outer timeout and stops on its
+first failure; no retry or truncated qualification is accepted. Partial completed
+pairs remain in `work/search-budget-receipt.json`; every response, including failure,
+is retained in CI logs. Full success requires all six pairs and the final exact-image
+archive verifier. Matrix evidence is repeated for each changed final image and does
+not promise playing strength, percentiles or Cloud Run cold-start time.
 
-- Start with chess 500 and 1000. Use three fixed legal full histories: opening
-  (`e2e4`), a developed middlegame and a reduced-material endgame with Black to
-  move. Select and retain the latter histories before launch; validate legality,
-  nonterminal state and absence of an automatic draw claim. No arbitrary FEN
-  override in the public API. Use identical histories, model and seed across tiers.
-- For each of the six position/budget pairs, take one fresh-worker response and
-  one identical warm repeat: at most 12 real searches. Record each sample and
-  failure; never report percentiles from this matrix. Stop on the first failure,
-  illegal move, identity mismatch, unexpected recycling or limit violation.
-- Proposed total allowance: 360 seconds wall including setup/cleanup, one CPU,
-  one numerical thread, 768 MiB RAM, 96 PIDs, 32 MiB bounded temporary filesystem
-  and at most 8 MiB receipts. This excludes image acquisition/storage, which needs
-  its own explicit allocation and venue independent of B4. No automatic retries.
-  Higher tiers need a separate bounded extension after this first stage.
-- Pin the candidate commit/tree, archive SHA256, exact Docker image ID, registry
-  digest where available, engine wheel hash and model identity. A revision label
-  alone is insufficient. Verify the archive using the existing verifier before
-  any separately authorized load; the retained approximately 938 MB archive and
-  older production image do not qualify this changed candidate.
-- Use a unique named, network-disabled, non-root container with `--pull=never`,
-  existing resource restrictions and interruption-safe cleanup, including failed
-  readiness/log collection. An outer supervisor must bound the entire operation
-  and receipt size, remove the named container on every exit and preserve failure
-  receipts. Authenticate image identity before starting the timered workload.
-- Retain requested and returned threshold, legality, termination classification,
-  exit code/signal, import/validation/setup/selection/worker/owner/HTTP time,
-  per-job CPU excluding preload and cumulative RSS with these scopes explicitly
-  named. Missing engine work counters or stopping reasons stay unknown. Fresh
-  worker timing is not Cloud Run cold-instance or browser-network timing.
-- Before calling CPU enforcement qualified, use an outer-guarded isolated worker
-  check for finite sleep, CPU burn beyond its soft ceiling and a stalled worker,
-  followed by a legal request to prove kill/reap and recovery. Reuse existing
-  cumulative rearming evidence. Confirm the target Cloud Run execution environment
-  and its documented rlimit support separately; no production stress test.
-
-Only successful exact-image evidence can justify adding an enabled choice. Legal
-replies alone establish neither playing strength nor a latency guarantee. Publishing,
-image loading, real runs and deployment remain separate authorized steps.
-
-## Prepared local stage, 30 December 2026 — not executed
-
-The three [full legal histories](review/search-budget-histories.json) are now fixed:
-one ply after e4, the original script's 15-ply developed position, and a 57-ply
-reduced-material position with eight pieces. All replay from the standard start,
-leave Black to move and have no terminal or automatically claimed draw outcome.
-The reduced position is a deterministic legality fixture, not a representative
-strength benchmark. Its FEN is audit metadata; the public request still sends the
-complete move history. The supplied shell script remains unchanged and unexecuted.
-
-Preparation pins the existing Python 3.14.6 environment, installed Chipiron 0.3.0,
-Atomheart 0.3.2, Torch 2.16.0+cpu, the locked wheel identities, all installed
-distribution versions and verified `prelu_no_bug` model-file hashes. The private
-preparation receipt also records exact website source hashes and import paths.
-No evaluator was run, and no package was installed or substituted for this preparation.
-
-The next admission request should use at most **240 cumulative command seconds**
-including preparation, failures and cleanup, one CPU/numerical thread, a 2 GiB
-process-tree RSS ceiling and 16 MiB additional retained output. This is a smaller
-proposed **local source / installed-engine** stage than the older 360-second image
-proposal above. It has not been admitted or launched. Earlier Morpion/UI check
-history and earlier search-budget fixture attempts remain separate preserved
-receipts; neither is real higher-budget qualification.
-
-Before launch, prepare and hash the exact non-production candidate and harness.
-The only candidate search change is a chess allowlist of `(500, 1000)` through the
-existing HTTP → owner → worker contract. Keep that delta out of the website's
-production source gate, and refuse cloud/production execution. Do not patch only
-`BRANCH_LIMITS`, bypass HTTP validation, change seed/model or raise the unchanged
-12-second CPU, 20-second owner deadline and one-search admission limits.
-
-The matrix remains at most 12 genuine responses: fresh and warm for each fixed
-history/budget pair. Reserve cleanup time before every launch and stop without a
-qualification claim if the complete matrix cannot fit. Record requested/returned
-threshold, legal move, identity, all failures, worker lifecycle, import/worker/
-owner/HTTP timing, per-job CPU and lifetime RSS. Reuse matching refusal, session,
-timeout and reaping evidence only after source/dependency/selection reconciliation;
-retain any required additional fault/recovery checks inside the same allocation.
-No automatic retry, percentile, playing-strength or completed-branch claim follows.
-
-This local stage cannot enable a public 1000 control. A later exact-image gate,
-including genuine HTTP responses and production refusal/recovery/session checks,
-remains necessary. The current website and preview stay 500-only for both games;
-2000/5000/10000 remain outside this proposed stage.
+Historical preparation: the original owner `chipiron-budgets.sh` stays unchanged.
+Its BRANCH_LIMITS monkeypatch was not executed as qualification. The earlier proposed
+240-second source-only and 360-second image stages were not executed. M's subsequent
+bounded admission prefers this hosted exact-image matrix, avoiding a redundant local
+campaign or a roughly 938 MB local image download. Previous attempts/charges remain
+in the existing private ledger; this document does not replenish them.

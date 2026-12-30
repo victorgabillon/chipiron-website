@@ -17,21 +17,23 @@ failed or superseded requests cannot replace the last accepted position.
 
 Focus labels the latest added dot, Last 5 labels five recent additions, and All
 numbers shows the chronology. Original dots, added rings and the latest line are
-visually distinct. Green open spots show a number when several lines fit. Choosing
-a spot fades the surrounding board and exposes lettered handles; parallel
-alternatives use offset brackets, and five sliding alternatives mark their
-distinct origins. Hover or focus previews a line. Click, tap, arrow keys or a
-letter select it; only the orange dot confirms the move. Enter/Space activate
-focused board controls; Escape cancels and returns focus to the original spot.
-There is no legal-line dropdown. Different directions may cross and remain
-separate choices. Colors are paired with letters, endpoints and pressed state.
+visually distinct. A green spot plays its sole legal line in one tap. A raised
+number counts alternatives, leaving centered numerals for move history. Multiple
+lines show lettered handles with brackets or distinct origins. With three or
+more options, each handle shows a five-dot diagram of the direction and new
+dot position. Colors group lines by direction. A click, tap, or
+letter plays the exact raw action immediately. Hover, focus and arrow keys only
+preview. Enter and Space activate the focused control. Escape cancels the choice.
+Undo and redo sit above the board. Opening a practice position or changing its
+variant never plays automatically, even when only one line fits.
 Undo, redo, replay, zoom and SVG export do not invoke a search. Local storage saves
 separate personal games and bests for each variant, plus the numbering preference
 when available. Existing 5T saves remain readable. It is not a cloud
 account, and neither the save nor local best is an authenticated scientific record.
 
-Four practice histories (same row, same diagonal, crossing lines, five choices)
-come from the supplied “Choose on the board” interaction prototype. Their moves
+Nine practice histories cover same-row overlaps, diagonals, crossings and 2–8
+actual alternatives from the supplied board-choice and quick-play prototypes.
+All offered 3–8 alternatives also remain legal under 5D. Their moves
 and every continuation pass through the same released rules endpoint as human
 play. Practice neither replaces a saved game nor increases a personal best.
 Changing variants during practice revalidates the same history; the row example
