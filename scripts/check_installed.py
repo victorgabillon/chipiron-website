@@ -22,6 +22,10 @@ def main():
     for path in (
         "/",
         "/about",
+        "/morpion",
+        "/static/morpion.js",
+        "/static/morpion.css",
+        "/static/morpion-example.json",
         "/ecosystem",
         "/healthz",
         "/readyz",
@@ -37,6 +41,11 @@ def main():
     ):
         response = client.get(path)
         assert response.status_code == 200 and response.data, path
+    morpion = client.post("/api/morpion/position", json={"moves": []})
+    assert morpion.status_code == 200 and morpion.json["legal_count"] == 28
+    sample = client.get("/static/morpion-example.json").json
+    final = client.post("/api/morpion/position", json={"moves": sample["moves"]})
+    assert final.status_code == 200 and final.json["terminal"] and len(final.json["points"]) == 120
     samples = []
     for game in ("chess", "checkers"):
         initial = client.post("/api/position", json={"game": game, "moves": []}).json

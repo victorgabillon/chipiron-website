@@ -11,6 +11,7 @@ from flaskapp.games import (
     validate_search_budget,
 )
 from flaskapp.identity import build_identity
+from flaskapp.morpion import position as morpion_position
 from flaskapp.search import SearchBusy, SearchFailed, search
 
 
@@ -26,6 +27,14 @@ def create_app(config: dict | None = None) -> Flask:
         return render_template(
             "index.html", identity=identity, search_budgets=QUALIFIED_SEARCH_BUDGETS
         )
+
+    @app.get("/morpion")
+    def morpion():
+        return render_template("morpion.html", identity=identity)
+
+    @app.post("/api/morpion/position")
+    def morpion_state():
+        return jsonify(morpion_position(request.get_json()))
 
     @app.get("/about")
     def about():

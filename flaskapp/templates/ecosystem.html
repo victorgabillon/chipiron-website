@@ -1,17 +1,17 @@
 {% extends "layout.html" %}
 {% block title %}The family · Chipiron{% endblock %}
 {% block content %}
-<section class="learn-hero"><p class="eyebrow">A SMALL SCIENTIFIC LABORATORY</p><h1>Different talents. Shared curiosity.</h1><p>Chipiron brings games, search and learning together. Each project has one job, so researchers can change an idea without rebuilding the whole laboratory.</p><a href="/">Play a game</a> · <a href="/about">Understand the engine</a></section>
+<section class="learn-hero"><p class="eyebrow">THE PROJECTS</p><h1>What Chipiron is built from</h1><p>Game rules, tree search, neural models and configuration live in separate libraries. Here is what each one does.</p><a href="/">Play a game</a> · <a href="/about">Understand the engine</a></section>
 <div class="ecosystem-grid">
 {% for name,role,description,example,repository in [
-('Chipiron','Your playing companion','Connects games, players and learning experiments.','Play chess and checkers here; use the desktop tools to explore other games.','chipiron'),
+('Chipiron','Your playing companion','Connects games, players and learning experiments.','Play chess and checkers against the engine, or try Morpion on your own.','chipiron'),
 ('Anemone','Explore possibilities','Searches through possible actions and their continuations.','The move explorer compares evaluations already returned by one completed search.','anemone'),
 ('Coral','Understand evaluations','Provides neural models and the tensor tools around them.','A learned evaluation estimates a position; it is not a guaranteed outcome.','coral'),
 ('Atomheart','Discover games and rules','Owns legal actions, game state and replay.','A checkers multi-jump remains one complete legal move.','atomheart'),
 ('Valanga','Learn the shared concepts','Defines the small contracts that let games and search work together.','A position, a legal action and a terminal outcome have distinct meanings.','valanga'),
 ('Parsley','Choose a setup','Composes typed configuration for players and experiments.','The desktop launcher turns supported choices into a validated match setup.','parsley')
 ] %}
-<article class="project-card"><img src="{{ url_for('static', filename='family/brand/' + name + '.svg') }}" width="80" height="90" alt=""><p class="eyebrow">{{ role }}</p><h2>{{ name }}</h2><p>{{ description }}</p><p class="fine">{{ example }}</p><a href="https://github.com/victorgabillon/{{ repository }}">Explore {{ name }}</a></article>
+<article class="project-card project-{{ name|lower }}"><img src="{{ url_for('static', filename='family/brand/' + name + '.svg') }}" width="80" height="90" alt=""><p class="eyebrow">{{ role }}</p><h2>{{ name }}</h2><p>{{ description }}</p><p class="fine">{{ example }}</p><a href="https://github.com/victorgabillon/{{ repository }}">Explore {{ name }}</a></article>
 {% endfor %}
 </div>
 <p class="fine">Research dashboards and experiment files stay in the local research environment. This public site runs genuine engine replies and does not expose private experiments.</p>

@@ -85,3 +85,7 @@ outcomes retain separate labels. [Review the interface](docs/review/README.md).
 is not used by CI or these commands. The old App Engine configuration and debug
 entry points were removed. Deployment and production promotion remain explicit;
 the credential-free workflow builds/tests but never publishes or deploys.
+
+Human-only [Morpion Solitaire](docs/morpion.md) is available at `/morpion`, using
+the released Atomheart 5T rules. Its reconstructed example is labelled separately
+from authenticated research results; no AI plays on this page.

@@ -2,7 +2,7 @@
 {% block head %}<script defer src="{{ url_for('static', filename='scripts.js') }}"></script>{% endblock %}
 {% block content %}
 <section class="intro"><div class="intro-copy"><h1>Play. Explore. Understand.</h1><p class="subtitle">One research engine, different games.</p></div>
-<div class="game-switch" role="group" aria-label="Choose a game; each game keeps its own session"><button type="button" data-game="chess" aria-pressed="true">♞ Chess</button><button type="button" data-game="checkers" aria-pressed="false">◉ Checkers</button></div></section>
+<div class="game-switch" role="group" aria-label="Choose a game; each game keeps its own session"><button type="button" data-game="chess" aria-pressed="true">♞ Chess</button><button type="button" data-game="checkers" aria-pressed="false">◉ Checkers</button><a class="morpion-game-link" href="/morpion">Morpion · solo ↗</a></div></section>
 <div class="layout">
 <div class="game-feedback"><img class="companion" src="{{ url_for('static', filename='family/brand/Chipiron.svg') }}" alt="" aria-hidden="true">
   <div class="turn-row"><span class="eyebrow" id="mode-label">CHESS</span><span id="thinking" hidden>Searching…</span></div>
@@ -23,7 +23,7 @@
   <section class="education" aria-labelledby="education-title">
     <div class="between"><h3 id="education-title"><img class="section-mascot" src="{{ url_for('static', filename='family/brand/Anemone.svg') }}" alt=""> Move explorer</h3><span class="tag">Optional</span></div>
     <label class="evidence-opt-in"><input type="checkbox" id="include-evidence" aria-label="Show the engine’s estimates with its next replies"> <span>Include estimates</span></label>
-    <p class="fine" id="evidence-hint">Turn this on before your next move. It uses the completed search; exploring a move never starts another one.</p>
+    <p class="fine" id="evidence-hint">Turn on before your next move. Explore its estimates without another search.</p>
     <details id="candidate-panel" open hidden>
       <summary>What else did Chipiron consider?</summary>
       <p class="fine" id="candidate-context"></p>
@@ -47,11 +47,13 @@
     </details>
   </section>
   <section class="inspector" aria-labelledby="search-title"><div class="between"><h3 id="search-title">Last engine move</h3><span class="tag" id="search-state">Awaiting a move</span></div>
+    <div id="search-budget-control">
     <label for="search-budget">Search effort for the next reply</label>
     <select id="search-budget" data-budgets='{{ search_budgets|tojson }}' aria-describedby="budget-hint">
       {% for budget in search_budgets['chess'] %}<option value="{{ budget }}">{{ budget }} branches</option>{% endfor %}
     </select>
     <p class="fine" id="budget-hint">A branch stopping threshold, not a guarantee of strength, depth or response time.</p>
+    </div>
     <dl class="metrics"><div><dt>Search time</dt><dd id="elapsed">—</dd></div><div><dt>Engine response</dt><dd id="response-time">—</dd></div></dl>
     <details id="search-explanation"><summary>What do these times mean?</summary>
       <p class="fine" id="search-detail">Search time measures move selection. Engine response also includes preparing the position, setting up the player and returning its result. It excludes browser network time.</p>

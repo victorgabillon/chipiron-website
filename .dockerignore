@@ -22,3 +22,7 @@
 !flaskapp/models/
 !flaskapp/models/prelu_no_bug/
 !flaskapp/models/prelu_no_bug/*
+!flaskapp/morpion.py
+!flaskapp/static/morpion.css
+!flaskapp/static/morpion.js
+!flaskapp/static/morpion-example.json

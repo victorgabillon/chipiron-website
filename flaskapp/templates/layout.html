@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Play chess and checkers with Chipiron, an open research engine exploring how one search approach can work across games.">
+  <meta name="description" content="Play chess and checkers against Chipiron, or try Morpion Solitaire on your own.">
   <title>{% block title %}Play · Chipiron{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='Chipiron.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='main.css') }}">
@@ -15,7 +15,7 @@
     <a class="brand" href="/" aria-label="Chipiron home">
       <img src="{{ url_for('static', filename='family/brand/wordmark.svg') }}" width="184" height="46" alt="Chipiron">
     </a>
-    <nav aria-label="Main navigation"><a href="/" {% if request.path == "/" %}aria-current="page"{% endif %}>Play</a><a href="/about" {% if request.path == "/about" %}aria-current="page"{% endif %}>Learn</a><a href="/ecosystem" {% if request.path == "/ecosystem" %}aria-current="page"{% endif %}>Ecosystem</a></nav>
+    <nav aria-label="Main navigation"><a href="/" {% if request.path == "/" %}aria-current="page"{% endif %}>Play</a><a href="/morpion" {% if request.path == "/morpion" %}aria-current="page"{% endif %}>Morpion</a><a href="/about" {% if request.path == "/about" %}aria-current="page"{% endif %}>Learn</a><a href="/ecosystem" {% if request.path == "/ecosystem" %}aria-current="page"{% endif %}>Ecosystem</a></nav>
   </div></header>
   <main id="content" tabindex="-1">{% block content %}{% endblock %}</main>
   <footer><span>Open source. Real moves. Visible limits.</span><a href="{{ identity.engine_release }}">Chipiron {{ identity.engine_version }} ↗</a></footer>
