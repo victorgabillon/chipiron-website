@@ -13,7 +13,7 @@
     m: "man"
   };
   const sessions = Object.fromEntries(["chess", "checkers"].map(game => [game, {
-    game, position: null, path: [], flipped: false, busy: false,
+    game, mode: "human-engine", position: null, path: [], flipped: false, busy: false,
     epoch: 0, controller: null, lastSearch: null, error: null, searchStartedAt: null,
     searchBudget: 500, includeEvidence: false, evidence: null, preview: null, previewError: null,
     previewBusy: false, previewController: null, previewEpoch: 0, allCandidates: false
@@ -90,6 +90,22 @@
     session.error = error.message;
     render(session);
   }
+  function humanTurn(session) {
+    return session.mode === "human-human" || session.mode === "human-engine" && session.position?.turn === "white";
+  }
+  function stopSearch(session) {
+    cancelRequest(session);
+    session.busy = false;
+    session.searchStartedAt = null;
+    clearEvidence(session);
+    render(session);
+  }
+  function requestEngine(session = active) {
+    if (session.busy || session.preview || !session.position || session.position.outcome || humanTurn(session)) return;
+    const {ticket, signal} = cancelRequest(session);
+    session.error = null;
+    engineMove(ticket, signal, session);
+  }
   async function engineMove(ticket, signal, session = active) {
     clearEvidence(session);
     session.busy = true;
@@ -126,7 +142,7 @@
       session.position = data;
       session.busy = false;
       render(session);
-      if (reply && !data.outcome && data.turn === "black") await engineMove(ticket, signal, session);
+      if (reply && session.mode === "human-engine" && !data.outcome && data.turn === "black") await engineMove(ticket, signal, session);
     } catch (error) {
       showError(error, ticket, session);
     }
@@ -142,7 +158,7 @@
   function orderedCandidates(session = active) {
     return (session.evidence?.candidates || []).filter(item => item &&
       typeof item.move === "string" && typeof item.label === "string" && Number.isFinite(item.value?.score)).slice(0, 32)
-      .sort((a, b) => Number(Boolean(b.selected)) - Number(Boolean(a.selected)) || a.value.score - b.value.score);
+      .sort((a, b) => Number(Boolean(b.selected)) - Number(Boolean(a.selected)) || (session.position?.turn === "black" ? -1 : 1) * (a.value.score - b.value.score));
   }
   function pieceElement(code, isChess) {
     const token = document.createElement("span");
@@ -227,7 +243,9 @@
       $("candidate-list").replaceChildren();
       return;
     }
-    $("candidate-context").textContent = `Alternatives to Black’s last reply, after ${session.position?.labels.at(-2) || evidence.moves.at(-1) || "the starting position"}.`;
+    const engineSide = session.position?.turn === "black" ? "White" : "Black";
+    $("candidate-context").textContent = `Alternatives to ${engineSide}’s last move, after ${session.position?.labels.at(-2) || evidence.moves.at(-1) || "the starting position"}.`;
+    $("candidate-order").textContent = `Played first · then ${engineSide === "White" ? "highest" : "lowest"} score`;
     $("evaluation-scale").textContent = evidence.scale === "material" ?
       "Material: White minus Black. Men count as 1, kings as 2." :
       "Chess’s learned scale: neither pawns nor percentages.";
@@ -362,14 +380,14 @@
     $("choice-dialog").showModal();
   }
   function selectSquare(square, session = active) {
-    if (session.preview || session.busy || !session.position || session.position.turn !== "white" || session.position.outcome) return;
+    if (session.preview || session.busy || !session.position || !humanTurn(session) || session.position.outcome) return;
     const piece = session.position.pieces[square];
     if (destinations(session).has(square)) {
       session.path.push(square);
       const complete = possible(session).filter((move => move.path.length === session.path.length));
       if (complete.length === 1) return commit(complete[0], session);
       if (complete.length > 1) return choose(complete, session);
-    } else if (piece?.startsWith("w")) session.path = session.path.length === 1 && session.path[0] === square ? [] : [ square ]; else session.path = [];
+    } else if (piece?.startsWith(session.position?.turn === "white" ? "w" : "b")) session.path = session.path.length === 1 && session.path[0] === square ? [] : [ square ]; else session.path = [];
     render();
     document.querySelector(`[data-square="${square}"]`)?.focus({
       preventScroll: true
@@ -393,7 +411,13 @@
     $("error").hidden = !session.error;
     $("error").textContent = session.error || "";
     $("retry").hidden = !session.error;
-    $("retry").textContent = session.position?.turn === "black" ? "Retry engine move" : "Retry loading board";
+    $("retry").textContent = session.position && !humanTurn(session) ? "Retry engine move" : "Retry loading board";
+    $("play-mode").value = session.mode;
+    $("white-player").textContent = `${session.mode === "engine-engine" ? "Chipiron" : session.mode === "human-human" ? "Player 1" : "You"} · White`;
+    $("black-player").textContent = `${session.mode === "human-human" ? "Player 2" : "Chipiron"} · Black`;
+    $("engine-step").hidden = session.mode !== "engine-engine" && !(session.mode === "human-engine" && session.position?.turn === "black");
+    $("engine-step").disabled = session.busy || Boolean(session.preview) || !session.position || Boolean(session.position.outcome);
+    $("stop-search").hidden = !session.busy || session.searchStartedAt === null;
     $("board").setAttribute("aria-busy", String(session.busy));
     $("thinking").hidden = !session.busy;
     if (!session.busy) session.searchStartedAt = null;
@@ -401,7 +425,7 @@
     $("undo").disabled = !session.position?.moves.length;
     const isChess = session.game === "chess";
     $("mode-label").textContent = isChess ? "CHESS" : "8 × 8 CHECKERS";
-    const budgets = searchBudgets[session.game];
+    const budgets = session.mode === "human-engine" ? searchBudgets[session.game] : [500];
     $("search-budget").replaceChildren(...budgets.map(budget => new Option(`${budget} branches`, String(budget))));
     $("search-budget").value = String(session.searchBudget);
     $("search-budget").disabled = session.busy || budgets.length === 1;
@@ -413,6 +437,11 @@
     if (!outcome && !session.busy && !session.path.length && session.position?.turn === "white" && session.position.moves.length >= 2) {
       $("status").textContent = `Chipiron played ${session.position.labels.at(-1)}.`;
       $("message").textContent = "Your turn. Choose a piece to see its legal moves.";
+    }
+    if (session.mode !== "human-engine" && !outcome) {
+      const side = session.position?.turn === "black" ? "Black" : "White";
+      $("status").textContent = session.busy ? "Preparing the next move…" : `${side} to move.`;
+      $("message").textContent = session.mode === "human-human" ? "Two people share this board. Choose a piece of the side to move." : "Play one engine move when you choose. No autoplay; Stop discards an unfinished reply.";
     }
     if (session.preview) {
       $("status").textContent = `Exploring ${session.preview.label}.`;
@@ -460,7 +489,7 @@
       if (destinations().has(square)) label += ", legal destination";
       if (lastStep >= 0) label += `, last move ${lastStep === 0 ? "start" : lastStep === lastSquares.length - 1 ? "destination" : "step " + (lastStep + 1)}`;
       button.setAttribute("aria-label", label);
-      button.draggable = Boolean(piece?.startsWith("w") && !session.preview && !session.busy && session.position?.turn === "white" && !outcome);
+      button.draggable = Boolean(piece?.startsWith(session.position?.turn === "white" ? "w" : "b") && !session.preview && !session.busy && humanTurn(session) && !outcome);
       if (index % 8 === 0) {
         const coordinate = document.createElement("span");
         coordinate.className = "coordinate rank";
@@ -584,17 +613,33 @@
   }));
   $("undo").addEventListener("click", (() => {
     const moves = active.position?.moves || [];
-    const count = active.position?.turn === "white" ? 2 : 1;
+    const count = active.mode === "human-engine" && active.position?.turn === "white" ? 2 : 1;
     active.lastSearch = null;
     load(moves.slice(0, Math.max(0, moves.length - count)));
   }));
   $("retry").addEventListener("click", (() => {
-    if (active.position?.turn === "black" && !active.position.outcome) {
+    if (active.position && !humanTurn(active) && !active.position.outcome) {
       const {ticket: ticket, signal: signal} = cancelRequest(active);
       clearError();
       engineMove(ticket, signal);
     } else load(active.position?.moves || []);
   }));
+  $("engine-step").addEventListener("click", () => requestEngine());
+  $("stop-search").addEventListener("click", () => stopSearch(active));
+  $("play-mode").addEventListener("change", () => {
+    const mode = $("play-mode").value;
+    if (!["human-engine", "human-human", "engine-engine"].includes(mode)) return;
+    stopSearch(active);
+    active.mode = mode;
+    if (mode !== "human-engine") active.searchBudget = 500;
+    active.error = null;
+    if (!active.position) load([]); else render();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) for (const session of Object.values(sessions)) {
+      if (session.mode === "engine-engine" && session.busy && session.searchStartedAt !== null) stopSearch(session);
+    }
+  });
   $("flip").addEventListener("click", (() => {
     active.flipped = !active.flipped;
     render();
@@ -612,6 +657,7 @@
     if (active.game === button.dataset.game) return;
     if ($("choice-dialog").open) $("choice-dialog").close();
     cancelPreview(active);
+    if (active.mode === "engine-engine" && active.busy) stopSearch(active);
     active = sessions[button.dataset.game];
     document.querySelectorAll("[data-game]").forEach((item => item.setAttribute("aria-pressed", String(item === button))));
     if (active.position || active.busy || active.error) render();

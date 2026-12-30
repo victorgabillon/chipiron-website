@@ -54,9 +54,14 @@ def main():
     final = client.post("/api/morpion/position", json={"moves": sample["moves"]})
     assert final.status_code == 200 and final.json["terminal"] and len(final.json["points"]) == 120
     samples = []
-    for game in ("chess", "checkers"):
+    for game, side in (
+        ("chess", "black"),
+        ("checkers", "black"),
+        ("chess", "white"),
+        ("checkers", "white"),
+    ):
         initial = client.post("/api/position", json={"game": game, "moves": []}).json
-        moves = [initial["legal_moves"][0]["name"]]
+        moves = [initial["legal_moves"][0]["name"]] if side == "black" else []
         before = client.post("/api/position", json={"game": game, "moves": moves}).json
         response = client.post(
             "/api/move", json={"game": game, "moves": moves, "include_evidence": True}
@@ -64,7 +69,7 @@ def main():
         assert response.status_code == 200, response.json
         result = response.json
         assert result["moves"][-1] in {move["name"] for move in before["legal_moves"]}
-        assert result["turn"] == "white"
+        assert result["turn"] == ("white" if side == "black" else "black")
         evidence = result["search"]["evidence"]
         assert evidence["moves"] == moves and evidence["perspective"] == "white"
         assert evidence["source"] == "released_recommendation"

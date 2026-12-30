@@ -20,6 +20,7 @@ def check(
     family_assets=False,
     morpion=False,
     morpion_5d=False,
+    both_sides=False,
 ):
     def request(path, data=None):
         req = urllib.request.Request(
@@ -93,9 +94,12 @@ def check(
         assert identity["engine_version"] == engine_version, identity
     assert request("/api/move", {"game": "chess", "moves": ["e2e5"]})[0] == 400
     samples = []
-    for game in ("chess", "checkers", "chess"):
+    cases = [("chess", "black"), ("checkers", "black"), ("chess", "black")]
+    if both_sides:
+        cases += [("chess", "white"), ("checkers", "white")]
+    for game, side in cases:
         _, initial = request("/api/position", {"game": game, "moves": []})
-        moves = [initial["legal_moves"][0]["name"]]
+        moves = [initial["legal_moves"][0]["name"]] if side == "black" else []
         _, before = request("/api/position", {"game": game, "moves": moves})
         started = time.monotonic()
         payload = {"game": game, "moves": moves}
@@ -105,7 +109,8 @@ def check(
         elapsed = round((time.monotonic() - started) * 1000, 2)
         assert status == 200, (status, result)
         assert result["moves"][-1] in {move["name"] for move in before["legal_moves"]}
-        assert result["turn"] == "white" and result["search"]["tree_branch_limit"] == 500
+        assert result["turn"] == ("white" if side == "black" else "black")
+        assert result["search"]["tree_branch_limit"] == 500
         if evidence:
             observed = result["search"]["evidence"]
             assert observed["schema_version"] == 1
@@ -158,6 +163,7 @@ if __name__ == "__main__":
     parser.add_argument("url")
     parser.add_argument("commit")
     parser.add_argument("--concurrent", action="store_true")
+    parser.add_argument("--both-sides", action="store_true")
     parser.add_argument(
         "--morpion", action="store_true", help="Require the human 5T page and rules"
     )
@@ -181,6 +187,7 @@ if __name__ == "__main__":
                 args.url,
                 args.commit,
                 concurrent=args.concurrent,
+                both_sides=args.both_sides,
                 cloud_concurrent=args.cloud_concurrent,
                 engine_version=args.engine_version,
                 evidence=args.evidence,

@@ -46,6 +46,19 @@ def test_reconstructed_example_complete_and_critical_prefixes(client):
         assert not result.json["limit_reached"]
 
 
+@pytest.mark.parametrize(
+    ("prefix", "dot", "count"), [(17, [1, -1], 5), (21, [-3, 0], 3), (24, [-1, -3], 4)]
+)
+def test_replay_exposes_every_line_through_a_shared_dot(client, prefix, dot, count):
+    sample = json.loads(Path("flaskapp/static/morpion-example.json").read_text())
+    reply = client.post(
+        "/api/morpion/position", json={"moves": sample["moves"][:prefix], "variant": "5T"}
+    )
+    assert reply.status_code == 200
+    actions = {tuple(m["action"]) for m in reply.json["legal_moves"] if m["added"] == dot}
+    assert len(actions) == count
+
+
 def test_disjoint_variant_uses_released_rules_and_cannot_replay_touching_lines(client):
     dynamics = MorpionDynamics()
     state = initial_state(Variant.DISJOINT_5D)
@@ -118,10 +131,8 @@ def test_board_choice_practice_uses_real_legal_histories(client, moves, dot, cou
         reply = client.post("/api/morpion/position", json={"moves": moves, "variant": variant})
         assert reply.status_code == 200
         choices = [move for move in reply.json["legal_moves"] if move["added"] == dot]
-        if variant == "5T":
-            assert len(choices) == count
-        elif len(moves) == 1:
-            assert len(choices) == 1  # 5D removes the shared-endpoint alternative.
+        # Only the single-move example loses a shared-endpoint option under 5D.
+        assert len(choices) == (1 if variant == "5D" and len(moves) == 1 else count)
         for choice in choices:
             result = client.post(
                 "/api/morpion/position",
@@ -181,3 +192,24 @@ def test_bounded_admission_released_and_assets_preserve_production_csp(client, v
         assert response.status_code == 200
         assert "'unsafe-inline'" not in response.headers["Content-Security-Policy"]
     assert b"not a verified Chipiron research record" in client.get("/morpion").data
+
+
+@pytest.mark.parametrize("variant", ["5T", "5D"])
+@pytest.mark.parametrize("count", ["3", "4", "6", "7", "8"])
+def test_quick_play_dense_choices_are_all_released_actions(client, variant, count):
+    sample = json.loads(Path("tests/morpion-quick-play-positions.json").read_text())[count]
+    for prefix in range(len(sample["moves"]) + 1):
+        reply = client.post(
+            "/api/morpion/position", json={"moves": sample["moves"][:prefix], "variant": variant}
+        )
+        assert reply.status_code == 200, reply.json
+    choices = [move for move in reply.json["legal_moves"] if move["added"] == sample["dot"]]
+    assert len(choices) == int(count)
+    assert len({tuple(move["action"]) for move in choices}) == int(count)
+    for move in choices:
+        played = client.post(
+            "/api/morpion/position",
+            json={"moves": sample["moves"] + [move["action"]], "variant": variant},
+        )
+        assert played.status_code == 200, played.json
+        assert played.json["moves"][-1] == move["action"]

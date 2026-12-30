@@ -100,7 +100,7 @@ def test_budget_round_trip_and_per_request_reset_use_one_process(owner, monkeypa
 
 def test_unqualified_budget_refused_before_process_admission(owner):
     worker, children, _ = owner
-    for budget in (None, True, 500.0, "500", 1000):
+    for budget in (None, True, 500.0, "500", 2000):
         with pytest.raises(InvalidGame, match="search_budget"):
             worker.search("chess", [], search_budget=budget)
     assert children == []
@@ -149,9 +149,9 @@ w.main()
     )
     frames = [json.loads(line) for line in result.stdout.splitlines()]
     assert frames[0]["status"] == "ready"
-    if type(budget) is int and budget == 500:
+    if type(budget) is int and budget in QUALIFIED_SEARCH_BUDGETS[game]:
         assert result.returncode == 0
-        assert frames[1]["tree_branch_limit"] == 500
+        assert frames[1]["tree_branch_limit"] == budget
     else:
         assert result.returncode != 0 and len(frames) == 1
         assert "search_budget" in result.stderr

@@ -4,7 +4,10 @@
 
 Play chess and 8×8 checkers against the official **Chipiron 0.3.0** CPU wheel.
 Flask owns HTTP and presentation; Atomheart owns the rules and Chipiron/Anemone
-own search. You play White. The browser presents server-generated legal paths.
+own search. Choose human-versus-Chipiron (you play White), two people sharing the
+board, or Chipiron-versus-Chipiron one move at a time. In the latter mode, each
+engine turn requires a click; Stop discards an unfinished reply. The browser presents server-generated
+legal paths, and mode changes keep the current position.
 
 Use Python **3.14.6** on Linux x86_64. `pyproject.toml` is the maintained dependency
 declaration; `requirements.lock` and `requirements-dev.lock` are generated,
@@ -40,8 +43,8 @@ See [model provenance and license](flaskapp/models/prelu_no_bug/MODEL_LICENSE.md
 
 One owned engine subprocess per Gunicorn worker keeps imports warm. Every search
 reconstructs the position, model/player and seeded RNG; no player or search tree
-is shared across games. A 500-branch stopping threshold and one CPU thread are
-unchanged. One search is admitted; concurrent requests receive 429. Each job has
+is shared across games. The default 500-branch stopping threshold and one CPU
+thread are unchanged. One search is admitted; concurrent requests receive 429. Each job has
 a 20-second wall deadline and a 12-second CPU allowance relative to already-used
 process CPU (whole-second rlimit granularity). Timeout, cancellation, crash or
 invalid IPC kills/reaps the process; the next job starts fresh. The worker recycles
@@ -57,7 +60,8 @@ piece positions lose. Checkers repetition/move-count draws are not adjudicated.
 Both demos stop after 512 half-moves without assigning a draw. Bodies are limited
 to 16 KiB; clients cannot choose arbitrary starting states. The optional
 `search_budget` move-request field accepts integer 500 for either game; omission
-keeps 500. Higher chess budgets remain gated until exact-image qualification.
+keeps 500. Chess Black additionally supports 1000 only after the required exact-image
+qualification; White-side engine turns and checkers remain 500.
 The interface names branch thresholds without promising strength, depth or latency.
 See [the budget contract and qualification plan](docs/search-budgets.md).
 
@@ -71,7 +75,8 @@ The optional educational panel compares genuine candidate values from the same
 completed search. Enable “Include estimates” before a move, then select a row in
 Move explorer.
 The played move stays first; other candidates sort by their White-perspective
-scores. Lower scores favour Chipiron's Black side. Selecting a candidate previews
+scores: highest first for White and lowest first for Black. Values stay in White’s
+perspective. Selecting a candidate previews
 its resulting position without changing either game or starting another search.
 Estimate bars are relative comparisons, not win probabilities; reported proven
 outcomes retain separate labels. [Review the interface](docs/review/README.md).
@@ -87,5 +92,5 @@ entry points were removed. Deployment and production promotion remain explicit;
 the credential-free workflow builds/tests but never publishes or deploys.
 
 Human-only [Morpion Solitaire](docs/morpion.md) is available at `/morpion`, using
-the released Atomheart 5T rules. Its reconstructed example is labelled separately
+the released Atomheart 5T and 5D rules. Its reconstructed example is labelled separately
 from authenticated research results; no AI plays on this page.
