@@ -2,7 +2,7 @@
 
 import pytest
 
-from scripts.check_search_budgets import check
+from scripts.check_search_budgets import check, verify_origins
 
 
 @pytest.mark.parametrize("fault", [None, "illegal", "recycled", "cpu", "identity", "refusal"])
@@ -58,3 +58,23 @@ def test_fixed_pair_checks_identity_legality_lifecycle_and_refusals(fault):
 def test_matrix_refuses_public_execution():
     with pytest.raises(AssertionError, match="loopback"):
         check("https://production.run.app", "candidate", {"moves": ["e2e4"]}, 1000)
+
+
+@pytest.mark.parametrize("fault", [None, "website", "engine", "source"])
+def test_image_origin_contract_distinguishes_image_from_installed_wheel(fault):
+    origins = {
+        "flaskapp": "/app/flaskapp/__init__.py",
+        "chipiron": "/runtime/site-packages/chipiron/__init__.py",
+    }
+    build = {"website_commit": "candidate"}
+    if fault == "website":
+        origins["flaskapp"] = "/runtime/site-packages/flaskapp/__init__.py"
+    elif fault == "engine":
+        origins["chipiron"] = "/source/chipiron/__init__.py"
+    elif fault == "source":
+        build["website_commit"] = "other"
+    if fault:
+        with pytest.raises(AssertionError):
+            verify_origins(origins, "/runtime/site-packages", build, "candidate")
+    else:
+        verify_origins(origins, "/runtime/site-packages", build, "candidate")

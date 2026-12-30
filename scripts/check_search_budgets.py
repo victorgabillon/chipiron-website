@@ -1,13 +1,23 @@
 """One fixed fresh/warm pair inside an existing network-disabled candidate image."""
 
+import hashlib
 import json
 import sys
+import sysconfig
 import time
 import urllib.error
 import urllib.request
 from importlib.metadata import distributions, version
 from pathlib import Path
 from urllib.parse import urlsplit
+
+
+def verify_origins(origins, purelib, build, commit):
+    # Dockerfile.web copies the website into /app and installs released dependencies.
+    # The independent installed-wheel gate intentionally checks a different layout.
+    assert origins["flaskapp"] == "/app/flaskapp/__init__.py", origins
+    assert Path(origins["chipiron"]) == Path(purelib) / "chipiron/__init__.py", origins
+    assert build == {"website_commit": commit}, build
 
 
 def check(base, commit, history, budget, request=None):
@@ -94,7 +104,10 @@ if __name__ == "__main__":
     origins = {
         package.__name__: str(Path(package.__file__).resolve()) for package in (flaskapp, chipiron)
     }
-    assert all("site-packages" in path for path in origins.values()), origins
+    build = json.loads(Path("/app/flaskapp/build-info.json").read_text())
+    verify_origins(origins, sysconfig.get_path("purelib"), build, sys.argv[2])
+    lock_hash = hashlib.sha256(Path("/app/requirements.lock").read_bytes()).hexdigest()
+    assert lock_hash == sys.argv[5]
     pins = {name: version(name) for name in ("chipiron", "atomheart", "torch")}
     assert pins == {"chipiron": "0.3.0", "atomheart": "0.3.2", "torch": "2.16.0+cpu"}
     assert sys.version_info[:3] == (3, 14, 6)
@@ -106,6 +119,7 @@ if __name__ == "__main__":
             {
                 **result,
                 "package_origins": origins,
+                "runtime_lock_sha256": lock_hash,
                 "versions": pins,
                 "installed_distributions": installed,
                 "model_manifest_verified": model,

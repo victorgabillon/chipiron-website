@@ -1,6 +1,7 @@
 """Test the actual default command, non-root user and two ports without networking."""
 
 import argparse
+import hashlib
 import json
 import signal
 import subprocess
@@ -103,6 +104,9 @@ while True:
                         commit,
                         json.dumps(history),
                         str(budget),
+                        hashlib.sha256(
+                            histories_path.parents[2].joinpath("requirements.lock").read_bytes()
+                        ).hexdigest(),
                         input=script,
                     )
                 )
