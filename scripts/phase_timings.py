@@ -37,6 +37,8 @@ PHASES = {
     "container_dependency_install",
     "image_export",
     "cache_export",
+    "cache_archive_verify",
+    "cache_image_load",
 }
 
 

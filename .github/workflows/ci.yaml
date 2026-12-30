@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      - name: Resolve exact cache keys and existing Docker capability
+      - name: Resolve exact cache keys and existing Docker identity
         id: cache-contract
         run: python -m scripts.build_cache keys
       - name: Restore locked wheel downloads
@@ -62,17 +62,15 @@ jobs:
         run: python -m scripts.phase_timings browser_check -- timeout 65 node tests/browser-smoke.mjs
       - name: Restore exact compatible Docker layers
         id: layers
-        if: steps.cache-contract.outputs.layer_enabled == 'true'
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          path: /tmp/website-build-cache
+          path: work/layer-cache
           key: ${{ steps.cache-contract.outputs.layer_key }}
       - name: Build the final image once with the existing default builder
         env:
           WHEEL_MATCHED_KEY: ${{ steps.wheels.outputs.cache-matched-key }}
           LAYER_KEY: ${{ steps.cache-contract.outputs.layer_key }}
           LAYER_MATCHED_KEY: ${{ steps.layers.outputs.cache-matched-key }}
-          LAYER_ENABLED: ${{ steps.cache-contract.outputs.layer_enabled }}
         run: python -m scripts.build_cache build
       - name: Test the actual production command offline
         run: python -m scripts.phase_timings container_check -- timeout 150 python scripts/check_container.py "chipiron-website:$GITHUB_SHA"
@@ -81,7 +79,7 @@ jobs:
         run: |
           python -m scripts.phase_timings save-archive "chipiron-website:$GITHUB_SHA" work/image.tar.gz
           python -m scripts.phase_timings archive_checksum -- sha256sum work/image.tar.gz > work/image.tar.gz.sha256
-          python -m scripts.phase_timings archive_verify -- python scripts/check_image_archive.py work/image.tar.gz work/image.tar.gz.sha256 work/container-receipt.json > work/image-archive-receipt.json
+          python -m scripts.phase_timings archive_verify -- python scripts/check_image_archive.py --require-inline-cache work/image.tar.gz work/image.tar.gz.sha256 work/container-receipt.json > work/image-archive-receipt.json
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
@@ -99,11 +97,16 @@ jobs:
         with:
           path: /tmp/website-wheels
           key: ${{ steps.cache-contract.outputs.wheel_key }}
+      - name: Stage the already qualified image archive as an immutable inline cache
+        if: success() && steps.cache-contract.outputs.can_save == 'true' && steps.layers.outputs.cache-hit != 'true'
+        env:
+          LAYER_KEY: ${{ steps.cache-contract.outputs.layer_key }}
+        run: python -m scripts.build_cache seed
       - name: Save qualified compatible layers
-        if: success() && steps.cache-contract.outputs.can_save == 'true' && steps.cache-contract.outputs.layer_enabled == 'true' && steps.layers.outputs.cache-hit != 'true'
+        if: success() && steps.cache-contract.outputs.can_save == 'true' && steps.layers.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          path: /tmp/website-build-cache
+          path: work/layer-cache
           key: ${{ steps.cache-contract.outputs.layer_key }}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()

@@ -11,11 +11,12 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
+from scripts.check_image_archive import verify_archive
 from scripts.phase_timings import measure, record
 
 ROOT = Path(__file__).resolve().parents[1]
 WHEELS = Path("/tmp/website-wheels")
-LAYERS = Path("/tmp/website-build-cache")
+LAYERS = ROOT / "work/layer-cache"
 SHA = re.compile(r"[a-f0-9]{64}\Z")
 WHEEL_INPUTS = ("pyproject.toml", "requirements.lock", "requirements-dev.lock")
 LAYER_INPUTS = (
@@ -23,6 +24,7 @@ LAYER_INPUTS = (
     ".dockerignore",
     ".github/workflows/ci.yaml",
     "scripts/build_cache.py",
+    "scripts/check_image_archive.py",
     "flaskapp/identity.py",
     "flaskapp/models/prelu_no_bug/manifest.json",
 )
@@ -43,11 +45,10 @@ def keys(root, info, buildx, system, machine, python):
     ):
         raise ValueError("Docker base must remain digest-pinned")
     wheel = "website-wheels-v1-" + fingerprint(root, WHEEL_INPUTS, [system, machine, python])
-    layer = "website-layers-v1-" + fingerprint(
+    layer = "website-layers-v2-" + fingerprint(
         root, LAYER_INPUTS, [wheel, info.get("ServerVersion"), info.get("Driver"), buildx]
     )
-    enabled = ["driver-type", "io.containerd.snapshotter.v1"] in info.get("DriverStatus", [])
-    return {"wheel_key": wheel, "layer_key": layer, "layer_enabled": str(enabled).lower()}
+    return {"wheel_key": wheel, "layer_key": layer, "layer_mode": "verified-inline-image"}
 
 
 def can_save(env):
@@ -97,43 +98,60 @@ def verify_wheels(root, directory):
     return len(files)
 
 
+CACHE_FILES = {
+    "image.tar.gz",
+    "image.tar.gz.sha256",
+    "container-receipt.json",
+    "image-archive-receipt.json",
+    "website-cache.json",
+}
+
+
 def verify_layers(directory, key):
     files = files_bounded(directory, 2 * 1024**3)
-    metadata = {"index.json", "oci-layout", "website-cache.json"}
+    if {path.relative_to(directory).as_posix() for path in files} != CACHE_FILES:
+        raise ValueError("Missing or unexpected cache files")
     for path in files:
-        relative = path.relative_to(directory).as_posix()
-        if relative in metadata:
-            if path.stat().st_size > 1024**2:
-                raise ValueError("Oversized cache metadata")
-        elif not (
-            relative.startswith("blobs/sha256/")
-            and SHA.fullmatch(path.name)
-            and relative == f"blobs/sha256/{path.name}"
-            and file_hash(path) == path.name
-        ):
-            raise ValueError("Damaged or unexpected BuildKit cache file")
+        if path.name != "image.tar.gz" and path.stat().st_size > 1024**2:
+            raise ValueError("Oversized cache metadata")
     contract = json.loads((directory / "website-cache.json").read_text())
-    if contract.get("schema") != 1 or contract.get("key") != key:
+    if contract.get("schema") != 2 or contract.get("key") != key:
         raise ValueError("Layer cache contract mismatch")
-    if not re.fullmatch(r"[a-f0-9]{40}", contract.get("producer_commit", "")):
-        raise ValueError("Missing layer cache producer identity")
-    index = json.loads((directory / "index.json").read_text())
-    if index.get("schemaVersion") != 2 or not index.get("manifests"):
-        raise ValueError("Invalid BuildKit cache index")
-    for descriptor in index["manifests"]:
-        digest = descriptor.get("digest", "")
-        if not digest.startswith("sha256:") or not SHA.fullmatch(digest[7:]):
-            raise ValueError("Invalid cache descriptor")
-        manifest_path = directory / "blobs/sha256" / digest[7:]
-        if manifest_path.stat().st_size > 1024**2:
-            raise ValueError("Oversized cache manifest")
-        manifest = json.loads(manifest_path.read_text())
-        for item in [manifest["config"], *manifest["layers"]]:
-            digest = item.get("digest", "")
-            if not digest.startswith("sha256:") or not SHA.fullmatch(digest[7:]):
-                raise ValueError("Invalid cache blob descriptor")
-            if not (directory / "blobs/sha256" / digest[7:]).is_file():
-                raise ValueError("Missing cache blob")
+    with measure("cache_archive_verify"):
+        result = verify_archive(
+            directory / "image.tar.gz",
+            directory / "image.tar.gz.sha256",
+            directory / "container-receipt.json",
+            require_inline_cache=True,
+        )
+    if result != json.loads((directory / "image-archive-receipt.json").read_text()):
+        raise ValueError("Cache archive proof differs")
+    if result["website_commit"] != contract.get("producer_commit"):
+        raise ValueError("Cache producer identity differs")
+    return result
+
+
+def seed(root, key, commit):
+    """Reuse the archive already qualified in this job; no second export/compression."""
+    if not can_save(os.environ):
+        raise ValueError("Only protected-main push may seed a cache")
+    proof = json.loads((root / "work/image-archive-receipt.json").read_text())
+    if proof.get("status") != "passed" or proof.get("website_commit") != commit:
+        raise ValueError("Cache requires this exact main image's archive proof")
+    LAYERS.mkdir()  # An existing restore/export must never be overwritten.
+    for name in CACHE_FILES - {"website-cache.json"}:
+        (LAYERS / name).hardlink_to(root / "work" / name)
+    (LAYERS / "website-cache.json").write_text(
+        json.dumps(
+            {
+                "schema": 2,
+                "key": key,
+                "producer_commit": commit,
+            }
+        )
+        + "\n"
+    )
+    files_bounded(LAYERS, 2 * 1024**3)
 
 
 def buildkit_timings(path):
@@ -171,6 +189,7 @@ def buildkit_timings(path):
             else {
                 "exporting to image": "image_export",
                 "exporting cache to client directory": "cache_export",
+                "preparing layers for inline cache": "cache_export",
             }.get(name)
         )
         if not phase or not vertex.get("started") or not vertex.get("completed"):
@@ -194,7 +213,7 @@ def buildkit_timings(path):
         )
 
 
-def build(root, key, matched, enabled, save, commit):
+def build(root, key, matched, commit):
     exact_restore(key, matched)
     if not re.fullmatch(r"[a-f0-9]{40}", commit):
         raise ValueError("Build requires the exact source SHA")
@@ -209,20 +228,36 @@ def build(root, key, matched, enabled, save, commit):
         "--build-context",
         f"wheels={WHEELS}",
         "--build-arg",
+        "BUILDKIT_INLINE_CACHE=1",
+        "--build-arg",
         f"WEBSITE_COMMIT={commit}",
         "-f",
         "Dockerfile.web",
         "-t",
         f"chipiron-website:{commit}",
     ]
-    if enabled and matched:
-        verify_layers(LAYERS, key)
-        command += ["--cache-from", f"type=local,src={LAYERS}"]
-    export = enabled and save and not matched
-    if export:
-        if LAYERS.exists():
-            raise ValueError("Fresh cache export requires an unused directory")
-        command += ["--cache-to", f"type=local,dest={LAYERS},mode=max"]
+    if matched:
+        proof = verify_layers(LAYERS, key)
+        with measure("cache_image_load"):
+            subprocess.run(
+                ["docker", "image", "load", "--input", str(LAYERS / "image.tar.gz")],
+                check=True,
+                timeout=180,
+            )
+        inspected = json.loads(
+            subprocess.check_output(
+                ["docker", "image", "inspect", proof["image_id"]], text=True, timeout=30
+            )
+        )[0]
+        if (
+            inspected["Id"] != proof["image_id"]
+            or inspected["Config"]["Labels"]["org.opencontainers.image.revision"]
+            != proof["website_commit"]
+        ):
+            raise ValueError("Loaded cache image identity differs")
+        tag = "chipiron-cache:verified-dependencies"
+        subprocess.run(["docker", "image", "tag", proof["image_id"], tag], check=True, timeout=30)
+        command += ["--cache-from", tag]
     path = root / "work/build-progress.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -230,23 +265,11 @@ def build(root, key, matched, enabled, save, commit):
             subprocess.run([*command, "."], cwd=root, stderr=log, check=True)
     finally:
         buildkit_timings(path)
-    if export:
-        (LAYERS / "website-cache.json").write_text(
-            json.dumps(
-                {
-                    "schema": 1,
-                    "key": key,
-                    "producer_commit": commit,
-                }
-            )
-            + "\n"
-        )
-        verify_layers(LAYERS, key)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("keys", "wheels", "build"))
+    parser.add_argument("operation", choices=("keys", "wheels", "build", "seed"))
     args = parser.parse_args()
     if args.operation == "keys":
         info = json.loads(
@@ -269,6 +292,8 @@ def main():
         print(
             f"Verified {verify_wheels(ROOT, WHEELS)} cached wheel files against committed hashes."
         )
+    elif args.operation == "seed":
+        seed(ROOT, os.environ["LAYER_KEY"], os.environ["GITHUB_SHA"])
     else:
         receipt_path = ROOT / "work/cache-receipt.json"
         receipt = json.loads(receipt_path.read_text())
@@ -281,8 +306,6 @@ def main():
             ROOT,
             os.environ["LAYER_KEY"],
             os.environ.get("LAYER_MATCHED_KEY", ""),
-            os.environ["LAYER_ENABLED"] == "true",
-            can_save(os.environ),
             os.environ["GITHUB_SHA"],
         )
 

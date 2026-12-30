@@ -133,7 +133,7 @@ def verify_oci_index(metadata, stored_hashes, config_digest, layers):
     )
 
 
-def verify_archive(archive_path, checksum_path, receipt_path):
+def verify_archive(archive_path, checksum_path, receipt_path, *, require_inline_cache=False):
     archive_path, checksum_path, receipt_path = map(
         Path, (archive_path, checksum_path, receipt_path)
     )
@@ -163,6 +163,8 @@ def verify_archive(archive_path, checksum_path, receipt_path):
     require(stored_hashes.get(config_path) == image_id[7:], "Tested image config mismatch")
     config = json_member(metadata, config_path)
     require(isinstance(config, dict), "Invalid image config")
+    if require_inline_cache:
+        require(bool(config.get("moby.buildkit.cache.v0")), "Missing inline build cache")
     require(
         config.get("config", {}).get("Labels", {}).get("org.opencontainers.image.revision")
         == commit,
@@ -192,12 +194,18 @@ def verify_archive(archive_path, checksum_path, receipt_path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--require-inline-cache", action="store_true")
     parser.add_argument("archive", type=Path)
     parser.add_argument("checksum", type=Path)
     parser.add_argument("container_receipt", type=Path)
     args = parser.parse_args()
     try:
-        result = verify_archive(args.archive, args.checksum, args.container_receipt)
+        result = verify_archive(
+            args.archive,
+            args.checksum,
+            args.container_receipt,
+            require_inline_cache=args.require_inline_cache,
+        )
     except (
         OSError,
         ValueError,

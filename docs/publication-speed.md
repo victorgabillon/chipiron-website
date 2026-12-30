@@ -46,7 +46,7 @@ bound for future distinct images. [Cloud Run deployment documentation](https://d
 
 | Option | Speed opportunity and cost | Contract, security, cache and rollback |
 | --- | --- | --- |
-| **1. Monolith with caching — implemented candidate** | Reuse hash-verified wheels and compatible Docker layers. Wheel caching removes downloads, not host installation. Archive save/gzip/verification remains a measured bottleneck. Same runtime cost and existing CI cache quota; no paid quota increase. | Keep one service, same-origin API, permanent URL and single digest rollback. The full real API, browser, installed and final-image gates remain mandatory. A future presentation-only selection is a separate proposal, with an explicit compatibility/evidence contract before any checks are skipped. |
+| **1. Monolith with caching — implemented candidate** | Reuse hash-verified wheels and Docker inline-cache layers from the verified image archive. Wheel caching removes downloads, not host installation. Archive save/gzip/verification remains a measured bottleneck. Same runtime cost and existing CI cache quota; no paid quota increase. | Keep one service, same-origin API, permanent URL and single digest rollback. The full real API, browser, installed and final-image gates remain mandatory. A future presentation-only selection is a separate proposal, with an explicit compatibility/evidence contract before any checks are skipped. |
 | **2. Pinned, authenticated engine base image plus a small presentation layer** | Qualify the expensive dependency/model base when its inputs change; copy templates/assets into a small child layer for ordinary edits. This can remove repeated dependency installation if checks also reuse an approved compatible environment. Base pull, final image export, archive and Cloud Run import still cost time; a small changed layer does not make the full exported archive small. More registry storage and another maintained artifact. | Still one deployed service and unchanged browser/API contract. Pin the base by digest, preserve model/wheel manifests and test the final child image. Registry authentication belongs only in trusted CI/release jobs, with short-lived existing credentials; never in a browser, Docker layer or local preview. Base invalidation requires full qualification. Roll back the complete child digest, not a floating base tag. No new runtime IAM boundary is needed for an image base. |
 | **3. Static frontend plus Cloud Run API in this repository** | Content releases can avoid the engine-image pipeline entirely. This is the strongest structural route toward two-minute content publication, but it is unmeasured and requires a hosting/routing decision. Extra frontend delivery, cache and possibly proxy costs; two release paths to maintain. | Requires an explicit versioned API/capability manifest for supported games/budgets, errors and evidence schema. Static clients cannot hold a service-account credential. A public API needs deliberate origin/abuse controls; a private engine needs a server-side authenticated caller. Use immutable content hashes plus a revalidated entry document and record the frontend version/API digest pair for rollback. The current service's permanent `run.app` URL can remain the API; keeping that exact URL as the website entry requires serving/proxying the frontend through that service. Separate static hosting alone does not preserve that entry URL. New hosting/proxy/IAM work needs its own authorization. |
 
@@ -57,10 +57,15 @@ and paired rollback. That is a larger change than the image-base proposal.
 Cloud Run documents the service-account/ID-token boundary for such a split.
 [Service-to-service authentication](https://docs.cloud.google.com/run/docs/authenticating/service-to-service)
 
-The existing default Docker builder supports external cache only when its
-containerd image store is enabled. CI detects that capability and uses an ordinary
-uncached build when absent; it does not install or switch builders.
-[Docker cache documentation](https://docs.docker.com/build/cache/backends/)
+The hosted runner's existing Docker driver has the classic image store: PR run
+[52740451735](https://github.com/victorgabillon/chipiron-website/actions/runs/52740451735)
+proved external local-cache export unavailable. The implementation therefore uses
+`BUILDKIT_INLINE_CACHE=1`, saves the already verified image archive as an immutable
+cache, then verifies and loads it before passing its local tag to `--cache-from`.
+It retains the existing default builder; no new BuildKit image, registry access or
+daemon configuration is introduced. Transfer, verification and load overhead must
+be included in the measured benefit.
+[BuildKit inline cache](https://github.com/moby/buildkit#inline-push-image-and-cache-together)
 
 ## Implemented invalidation and trust contract
 
@@ -69,7 +74,7 @@ uncached build when absent; it does not install or switch builders.
 | Cache | Key inputs | Restore checks |
 | --- | --- | --- |
 | Downloaded wheels | Python 3.14.6, Linux x86_64, `pyproject.toml`, both locks | Exact matched key; at most 1 GiB/10,000 regular files; each wheel hash appears in a committed lock before download/install and again afterward; pip still requires hashes and installs offline. |
-| Local BuildKit layers | Wheel key; complete digest-pinned Dockerfile and ignore file; CI workflow/cache helper; engine identity/model manifest; Docker version/driver and Buildx version | Exact matched key; at most 2 GiB/10,000 regular files; no links; matching producer/key contract; OCI manifest references and every blob SHA-256 verified before import. |
+| Inline image cache | Wheel key; complete digest-pinned Dockerfile and ignore file; CI workflow/cache/archive verifier; engine identity/model manifest; Docker version/driver and Buildx version | Exact matched key; at most 2 GiB of regular files; no links; matching producer/key contract; compressed hash, image config, source label, every uncompressed layer and inline metadata verified before load; loaded identity checked before reuse. |
 
 Only a protected `main` push in this repository can save either immutable key,
 after all checks, archive verification and image upload succeed. PR and manual
@@ -77,13 +82,15 @@ runs restore only. There are no prefix fallback keys, credentials in the cache,
 registry cache, new builder or package upgrades. Cache trust relies on GitHub's
 branch scoping and protected-main writer, not a self-asserted manifest signature.
 Byte checks detect corruption; every final image still receives full qualification.
+Cache seeding hard-links the already qualified archive on the same filesystem; it
+never exports or compresses a second image. A main archive without inline metadata
+is refused before cache publication; older release/rollback archives remain valid.
 The existing repository cache limit was read as **10 GB**, with zero usage on
 30 December before this candidate; no quota/billing settings are changed.
 [GitHub cache scope and limits](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)
 
 Application/assets may reuse dependencies but are always copied from the current
-checkout into an image labelled with its exact SHA. A missing/incompatible cache
-builds normally. A matched cache with a wrong key, damaged bytes or an invalid
+checkout into an image labelled with its exact SHA. An exact-key miss builds normally. A matched cache with a wrong key, damaged bytes or an invalid
 contract fails before use; diagnosis precedes any replacement. Dockerfile/lock,
 model, policy or toolchain changes deliberately invalidate the layer cache.
 The 5D adapter changed rules/API selection and **is not presentation-only**, even
@@ -99,7 +106,8 @@ commit and numeric/boolean measurements; never arguments, environment dumps,
 URLs or credentials. Timers separate host download/install/verification, wheel
 build/install, functional/browser/container checks, build, archive checksum and
 archive verification. BuildKit supplies dependency-layer install and image/cache
-export durations when available; missing fields remain absent. GitHub step
+export durations when available; missing fields remain absent. Cached-archive
+verification and image load have separate phases. GitHub step
 timestamps separately measure cache restore/save and artifact upload.
 
 Docker save and gzip retain the streaming pipeline. Their recorded process

@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from scripts import build_cache as cache
+from tests.test_image_archive import image_entries, write_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 INFO = {
@@ -84,7 +85,7 @@ def test_base_pin_and_builder_changes_are_explicit(source):
     assert key(source, info=changed)["layer_key"] != key(source)["layer_key"]
     assert key(source, buildx="different")["layer_key"] != key(source)["layer_key"]
     changed["DriverStatus"] = []
-    assert key(source, info=changed)["layer_enabled"] == "false"
+    assert key(source, info=changed)["layer_mode"] == "verified-inline-image"
     (source / "Dockerfile.web").write_text("FROM python:latest\n")
     with pytest.raises(ValueError, match="digest-pinned"):
         key(source)
@@ -142,22 +143,15 @@ def test_restored_wheels_are_hash_verified_before_installation(tmp_path):
 
 
 def layer_fixture(directory, key="fixture"):
-    (directory / "blobs/sha256").mkdir(parents=True)
-
-    def blob(content):
-        digest = hashlib.sha256(content).hexdigest()
-        (directory / "blobs/sha256" / digest).write_bytes(content)
-        return {"digest": "sha256:" + digest}
-
-    layer = blob(b"tiny layer")
-    config = blob(b"{}")
-    manifest = blob(json.dumps({"config": config, "layers": [layer]}).encode())
-    (directory / "index.json").write_text(json.dumps({"schemaVersion": 2, "manifests": [manifest]}))
-    (directory / "oci-layout").write_text('{"imageLayoutVersion":"1.0.0"}')
+    directory.mkdir(parents=True, exist_ok=True)
+    entries, receipt = image_entries(inline_cache=True)
+    paths = write_fixture(directory, entries, receipt)
+    proof = cache.verify_archive(*paths, require_inline_cache=True)
+    (directory / "image-archive-receipt.json").write_text(json.dumps(proof))
     (directory / "website-cache.json").write_text(
-        json.dumps({"schema": 1, "key": key, "producer_commit": COMMIT})
+        json.dumps({"schema": 2, "key": key, "producer_commit": COMMIT})
     )
-    return directory / "blobs/sha256" / layer["digest"][7:]
+    return paths[0]
 
 
 @pytest.mark.parametrize("damage", ["bytes", "missing", "key", "link", "extra"])
@@ -172,40 +166,83 @@ def test_layer_cache_refuses_damage_or_foreign_contract(tmp_path, damage):
         pass
     elif damage == "link":
         path.unlink()
-        path.symlink_to(tmp_path / "index.json")
+        path.symlink_to(tmp_path / "container-receipt.json")
     else:
         (tmp_path / "unexpected").write_text("extra")
     with pytest.raises((ValueError, FileNotFoundError)):
         cache.verify_layers(tmp_path, "foreign" if damage == "key" else "fixture")
 
 
-@pytest.mark.parametrize(
-    "enabled,hit,writer",
-    [(False, False, False), (True, False, False), (True, True, False), (True, False, True)],
-)
-def test_build_keeps_exact_source_and_final_image_for_miss_hit_and_unsupported_driver(
-    tmp_path, monkeypatch, enabled, hit, writer
+@pytest.mark.parametrize("hit", [False, True])
+def test_build_keeps_exact_source_and_final_image_for_miss_and_verified_hit(
+    tmp_path, monkeypatch, hit
 ):
     layers = tmp_path / "layers"
     monkeypatch.setattr(cache, "LAYERS", layers)
     monkeypatch.setenv("PHASE_TIMINGS_FILE", str(tmp_path / "timings.jsonl"))
     if hit:
         layer_fixture(layers)
+        proof = cache.verify_layers(layers, "fixture")
+        monkeypatch.setattr(
+            cache.subprocess,
+            "check_output",
+            lambda *_args, **_kw: json.dumps(
+                [
+                    {
+                        "Id": proof["image_id"],
+                        "Config": {"Labels": {"org.opencontainers.image.revision": COMMIT}},
+                    }
+                ]
+            ),
+        )
     calls = []
-
-    def run(command, **kwargs):
-        calls.append(command)
-        if writer and enabled:
-            layer_fixture(layers)
-
-    monkeypatch.setattr(cache.subprocess, "run", run)
-    cache.build(tmp_path, "fixture", "fixture" if hit else "", enabled, writer, COMMIT)
-    command = calls[0]
+    monkeypatch.setattr(cache.subprocess, "run", lambda command, **_kwargs: calls.append(command))
+    cache.build(tmp_path, "fixture", "fixture" if hit else "", "b" * 40)
+    command = calls[-1]
     assert command[-1] == "." and "--load" in command
-    assert f"WEBSITE_COMMIT={COMMIT}" in command and f"chipiron-website:{COMMIT}" in command
-    assert ("--cache-from" in command) == (enabled and hit)
-    assert ("--cache-to" in command) == (enabled and writer and not hit)
-    assert "--push" not in command and "--no-cache" not in command
+    assert "WEBSITE_COMMIT=" + "b" * 40 in command and "chipiron-website:" + "b" * 40 in command
+    assert ("--cache-from" in command) == hit
+    assert "BUILDKIT_INLINE_CACHE=1" in command
+    assert "--push" not in command and "--cache-to" not in command
+    assert len(calls) == (3 if hit else 1)
+
+
+def test_loaded_cache_identity_must_match_archive_before_build(tmp_path, monkeypatch):
+    layers = tmp_path / "layers"
+    layer_fixture(layers)
+    monkeypatch.setattr(cache, "LAYERS", layers)
+    monkeypatch.setenv("PHASE_TIMINGS_FILE", str(tmp_path / "timings.jsonl"))
+    monkeypatch.setattr(cache.subprocess, "check_output", lambda *_a, **_k: '[{"Id":"wrong"}]')
+    calls = []
+    monkeypatch.setattr(cache.subprocess, "run", lambda command, **_kw: calls.append(command))
+    with pytest.raises(ValueError, match="identity"):
+        cache.build(tmp_path, "fixture", "fixture", COMMIT)
+    assert len(calls) == 1 and calls[0][:3] == ["docker", "image", "load"]
+
+
+def test_seed_reuses_only_verified_current_main_archive_without_copying_bytes(
+    tmp_path, monkeypatch
+):
+    work = tmp_path / "work"
+    layer_fixture(work)
+    monkeypatch.setattr(cache, "LAYERS", tmp_path / "cache")
+    with pytest.raises(ValueError, match="protected-main"):
+        cache.seed(tmp_path, "fixture", COMMIT)
+    for key, value in dict(
+        GITHUB_EVENT_NAME="push",
+        GITHUB_REF="refs/heads/main",
+        GITHUB_REF_PROTECTED="true",
+        GITHUB_REPOSITORY="victorgabillon/chipiron-website",
+    ).items():
+        monkeypatch.setenv(key, value)
+    with pytest.raises(ValueError, match="exact main"):
+        cache.seed(tmp_path, "fixture", "b" * 40)
+    cache.seed(tmp_path, "fixture", COMMIT)
+    assert (cache.LAYERS / "image.tar.gz").stat().st_ino == (work / "image.tar.gz").stat().st_ino
+    monkeypatch.setenv("PHASE_TIMINGS_FILE", str(tmp_path / "timings.jsonl"))
+    assert cache.verify_layers(cache.LAYERS, "fixture")["website_commit"] == COMMIT
+    with pytest.raises(FileExistsError):
+        cache.seed(tmp_path, "fixture", COMMIT)
 
 
 def test_workflow_only_saves_caches_after_full_main_archive_gate():
