@@ -1,6 +1,7 @@
 """Exercise release trust and recovery boundaries without external commands or services."""
 
 import copy
+import fnmatch
 import hashlib
 import io
 import json
@@ -8,8 +9,10 @@ import stat
 import subprocess
 import warnings
 import zipfile
+from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts import release
 from scripts import release_evidence as evidence
@@ -728,7 +731,10 @@ def test_settlement_does_not_confuse_old_ready_service_with_new_operation(monkey
     assert sleeps == [5, 5]
 
 
-def test_preview_evidence_preserves_exact_source_lock_and_wheel_identity(monkeypatch, tmp_path):
+@pytest.mark.parametrize("budgets", ["legacy", "complete", "failed"])
+def test_preview_evidence_preserves_exact_source_lock_and_wheel_identity(
+    monkeypatch, tmp_path, budgets
+):
     verified = {"status": "passed", "website_commit": COMMIT, "image_id": "sha256:" + "c" * 64}
     lock_bytes = b"\n# exact source bytes\nchipiron==0.3.0\n\n"
     wheel_hash = "d" * 64
@@ -745,20 +751,137 @@ def test_preview_evidence_preserves_exact_source_lock_and_wheel_identity(monkeyp
                 allowed
             )
             assert "phase-timings.jsonl" not in required  # Older qualified artifacts still work.
-            (directory / "image-archive-receipt.json").write_text(json.dumps(verified))
-            (directory / "container-receipt.json").write_text(
-                json.dumps({"results": [{"identity": {"website_commit": COMMIT}}]})
+            workflow = yaml.safe_load(
+                (Path(__file__).parents[1] / ".github/workflows/ci.yaml").read_text()
             )
+            upload = next(
+                step["with"]
+                for step in workflow["jobs"]["consumer"]["steps"]
+                if step.get("with", {}).get("name", "").startswith("website-evidence-")
+            )
+            patterns = [Path(p).name for p in upload["path"].splitlines()]
+            assert all(
+                any(fnmatch.fnmatch(name, pattern) for name in allowed) for pattern in patterns
+            )
+            assert all(
+                any(fnmatch.fnmatch(name, pattern) for pattern in patterns) for name in allowed
+            )
+            (directory / "image-archive-receipt.json").write_text(json.dumps(verified))
+            container = {"results": [{"identity": {"website_commit": COMMIT}}]}
+            if budgets != "legacy":
+                receipt, container_budget = budget_evidence()
+                container.update(container_budget)
+                if budgets == "failed":
+                    receipt["status"] = "failed"
+                (directory / "search-budget-receipt.json").write_text(json.dumps(receipt))
+            (directory / "container-receipt.json").write_text(json.dumps(container))
             (directory / "package-wheel.sha256").write_text(
                 f"{wheel_hash}  work/dist/website.whl\n"
             )
         return {"name": name}
 
     monkeypatch.setattr(evidence, "artifact", artifact)
+    if budgets == "failed":
+        with pytest.raises(ValueError, match="Search-budget qualification failed"):
+            evidence.prepare("preview", "10", tmp_path)
+        return
     data = evidence.prepare("preview", "10", tmp_path)
     assert data["lock_sha256"] == hashlib.sha256(lock_bytes).hexdigest()
     assert data["website_wheel_sha256"] == wheel_hash
     assert data["image_id"] == verified["image_id"]
+
+
+def budget_evidence():
+    pairs = [
+        {
+            "history": history,
+            "budget": budget,
+            "identity": {"website_commit": COMMIT},
+            "refusal_and_session_checks": "passed",
+            "samples": [
+                {
+                    "phase": phase,
+                    "status": 200,
+                    "response": {"search": {"tree_branch_limit": budget}},
+                }
+                for phase in ("fresh", "warm")
+            ],
+        }
+        for history in ("opening", "developed", "reduced_material")
+        for budget in (500, 1000)
+    ]
+    receipt = {
+        "status": "passed",
+        "website_commit": COMMIT,
+        "image_id": "sha256:" + "c" * 64,
+        "results": pairs,
+    }
+    return receipt, {
+        "image_id": receipt["image_id"],
+        "search_budget_qualification": copy.deepcopy(pairs),
+    }
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "missing",
+        "unbound",
+        "source",
+        "image",
+        "container_image",
+        "partial",
+        "duplicate",
+        "container",
+        "pair_source",
+        "refusals",
+        "warm",
+        "response",
+        "threshold",
+    ],
+)
+def test_search_budget_release_refuses_incomplete_or_unbound_evidence(tmp_path, failure):
+    receipt, container = budget_evidence()
+    if failure == "unbound":
+        container.pop("search_budget_qualification")
+    elif failure == "source":
+        receipt["website_commit"] = PREVIOUS_COMMIT
+    elif failure == "image":
+        receipt["image_id"] = "sha256:" + "e" * 64
+    elif failure == "container_image":
+        container["image_id"] = "sha256:" + "e" * 64
+    elif failure in (
+        "partial",
+        "duplicate",
+        "pair_source",
+        "refusals",
+        "warm",
+        "response",
+        "threshold",
+    ):
+        pairs = receipt["results"]
+        if failure == "partial":
+            pairs.pop()
+        elif failure == "duplicate":
+            pairs[-1] = copy.deepcopy(pairs[0])
+        elif failure == "pair_source":
+            pairs[0]["identity"]["website_commit"] = PREVIOUS_COMMIT
+        elif failure == "refusals":
+            pairs[0]["refusal_and_session_checks"] = "failed"
+        elif failure == "warm":
+            pairs[0]["samples"].pop()
+        elif failure == "response":
+            pairs[0]["samples"][0]["status"] = 503
+        elif failure == "threshold":
+            pairs[0]["samples"][0]["response"]["search"]["tree_branch_limit"] = 2000
+        container["search_budget_qualification"] = copy.deepcopy(pairs)
+    elif failure == "container":
+        container["search_budget_qualification"][0]["budget"] = 2000
+    path = tmp_path / "search-budget-receipt.json"
+    if failure != "missing":
+        path.write_text(json.dumps(receipt))
+    with pytest.raises(ValueError):
+        evidence.verify_search_budgets(path, container, COMMIT, "sha256:" + "c" * 64)
 
 
 @pytest.mark.parametrize("mode", ["transient", "persistent", "forbidden", "wrong_identity"])
