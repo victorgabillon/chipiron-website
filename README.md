@@ -15,13 +15,23 @@ CUDA/NVIDIA wheels. No scientific environment is required.
 ```sh
 # In an approved website-only environment:
 python -m pip install --require-hashes -r requirements-dev.lock
-./scripts/run-local.sh
+./scripts/preview.sh
 ```
 
-Open http://localhost:8080. Set `PORT=8091` to choose another port.
-The launch script requires an activated environment and reports the Git identity
-with a dirty suffix when website source differs. `/version`, `/healthz`, `/readyz`
-and About identify the website, engine, revision and pinned model.
+Open http://localhost:8080. Saved templates, CSS, JavaScript and artwork reload
+automatically. The default **simulated** mode uses legal moves and arbitrary,
+clearly labelled scores for visual editing; it runs no engine search. Use
+`./scripts/preview.sh --mode engine` for genuine installed-engine replies with
+the existing limits. Stop with Ctrl-C before switching modes; the URL stays the
+same. Use `--port 8091` if needed. No credentials or downloads are required after
+the environment is prepared. See [the local editing workflow](docs/local-preview.md).
+
+`./scripts/run-local.sh` remains the Gunicorn entry point for production-like
+checks, without live reload. Both scripts require an activated environment and
+report the Git identity with a dirty suffix when website source differs.
+`/version`, `/healthz`, `/readyz` and About identify the website, installed engine,
+revision and pinned model; the preview banner and `/__preview__/status` separately
+identify whether replies are simulated.
 
 Chess uses the released neural preset with the bundled immutable model, with
 Syzygy explicitly disabled. No first-move download is needed. A missing or corrupt
@@ -58,7 +68,8 @@ unfinished positions, orientation and search feedback. Late responses stay with
 their originating game and cannot overwrite a newer board intent.
 
 The optional educational panel compares genuine candidate values from the same
-completed search. Enable it before a move, then use the link beside the board.
+completed search. Enable “Include estimates” before a move, then select a row in
+Move explorer.
 The played move stays first; other candidates sort by their White-perspective
 scores. Lower scores favour Chipiron's Black side. Selecting a candidate previews
 its resulting position without changing either game or starting another search.
