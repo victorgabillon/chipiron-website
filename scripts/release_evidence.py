@@ -243,6 +243,11 @@ def prepare(operation, run_id, directory):
                 "cache-receipt.json",
                 "build-progress.jsonl",
                 "search-budget-receipt.json",
+                *[
+                    f"encore-{view}-{width}.png"
+                    for view in ("ecosystem", "cinema")
+                    for width in (320, 390, 768, 1440)
+                ],
             ],
             [
                 "container-receipt.json",

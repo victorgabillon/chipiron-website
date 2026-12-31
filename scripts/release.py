@@ -74,7 +74,7 @@ def tagged(document):
     return matches[0] if matches else None
 
 
-def revision(name, expected=None):
+def revision(name, expected=None, *, encore_id=None):
     require(REVISION.fullmatch(name), "Invalid revision")
     document = cloud("revisions", "describe", name)
     digest = document["status"]["imageDigest"]
@@ -91,6 +91,21 @@ def revision(name, expected=None):
     )
     if expected:
         require(digest == expected, "Revision image digest mismatch")
+    if encore_id is not None:
+        film = [
+            item
+            for item in document["spec"]["containers"][0].get("env", [])
+            if item.get("name") == "ENCORE_YOUTUBE_ID"
+        ]
+        require(
+            (not film and encore_id == "")
+            or (
+                len(film) == 1
+                and film[0].get("value", "") == encore_id
+                and "valueFrom" not in film[0]
+            ),
+            "Revision film configuration mismatch",
+        )
     return {"revision": name, "digest": digest}
 
 
@@ -236,7 +251,11 @@ def verify_preview(data, current):
     tag = tagged(current)
     require(tag and tag["revisionName"] == data["candidate"]["revision"], "Preview tag changed")
     require(tag["url"] == data["preview_url"], "Preview URL changed")
-    revision(data["candidate"]["revision"], data["candidate"]["digest"])
+    revision(
+        data["candidate"]["revision"],
+        data["candidate"]["digest"],
+        encore_id=data.get("encore_youtube_id"),
+    )
 
 
 def arm_supervisor(data):
@@ -393,6 +412,12 @@ def execute(directory, runtime_account):
     changed = False
     try:
         if data["operation"] == "preview":
+            film = os.environ.get("ENCORE_YOUTUBE_ID", "")
+            require(
+                not film or re.fullmatch(r"[a-zA-Z0-9_-]{11}", film),
+                "ENCORE_YOUTUBE_ID must be empty or an eleven-character video ID",
+            )
+            data["encore_youtube_id"] = film
             data["baseline"] = snapshot()
             save()  # Preserve the rollback identity before the first publication/mutation.
             data["published_image"] = published_image(data, directory)
@@ -433,10 +458,11 @@ def execute(directory, runtime_account):
                     "--no-cpu-boost",
                     "--cpu-throttling",
                     "--no-traffic",
+                    f"--update-env-vars=ENCORE_YOUTUBE_ID={film}",
                 )
             # Activate routing only after checking the ready immutable revision
             # and the captured baseline again.
-            revision(name, data["published_image"])
+            revision(name, data["published_image"], encore_id=film)
             current = service()
             require(
                 traffic(current) == data["baseline"]["traffic"] and tagged(current) is None,

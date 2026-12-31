@@ -372,6 +372,7 @@ def operator(tmp_path, monkeypatch):
         "GITHUB_RUN_ATTEMPT": "1",
         "GITHUB_SHA": COMMIT,
         "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md"),
+        "ENCORE_YOUTUBE_ID": "",
     }.items():
         monkeypatch.setenv(name, value)
     state = {
@@ -381,6 +382,7 @@ def operator(tmp_path, monkeypatch):
         "probes": [],
         "records": [],
         "settled": [],
+        "film": "",
     }
 
     def cloud(*args):
@@ -389,12 +391,20 @@ def operator(tmp_path, monkeypatch):
             return service_document(state["ordinary"], state["tag"])
         if args[:2] == ("revisions", "describe"):
             return {
+                "spec": {
+                    "containers": [{"env": [{"name": "ENCORE_YOUTUBE_ID", "value": state["film"]}]}]
+                },
                 "status": {
                     "imageDigest": OLD_IMAGE if args[2] == BASELINE else NEW_IMAGE,
                     "conditions": [{"type": "Ready", "status": "True"}],
-                }
+                },
             }
         if args[0] == "deploy":
+            state["film"] = next(
+                arg.removeprefix("--update-env-vars=ENCORE_YOUTUBE_ID=")
+                for arg in args
+                if arg.startswith("--update-env-vars=ENCORE_YOUTUBE_ID=")
+            )
             return {}
         if args[:2] == ("services", "update-traffic"):
             for arg in args:
@@ -919,3 +929,38 @@ def test_preview_route_startup_wait_is_bounded_and_never_retries_identity(monkey
         with pytest.raises(ValueError, match="identity mismatch"):
             release.wait_preview_route(PREVIEW_URL, expected, CANDIDATE)
         assert clock[0] == 0
+
+
+@pytest.mark.parametrize("film", ["", "_-OYOEZ-cIw", "abcdefghijk"])
+def test_preview_pins_film_in_revision_and_receipt(operator, monkeypatch, film):
+    monkeypatch.setenv("ENCORE_YOUTUBE_ID", film)
+    result = run_operation(operator, release_input())
+    assert result["encore_youtube_id"] == film
+    assert f"--update-env-vars=ENCORE_YOUTUBE_ID={film}" in mutations(operator)[0]
+    assert operator["film"] == film
+    # Promotion must use the recorded candidate setting, not a later variable edit.
+    monkeypatch.setenv("ENCORE_YOUTUBE_ID", "otherfilm00")
+    result["operation"] = "promote"
+    promoted = run_operation(operator, result)
+    assert promoted["encore_youtube_id"] == film
+    assert operator["ordinary"] == CANDIDATE
+
+
+@pytest.mark.parametrize("film", ["https://youtu.be/_-OYOEZ-cIw", "_-OYOEZ-cIw\n", "short"])
+def test_invalid_film_refuses_before_cloud_operations(operator, monkeypatch, film):
+    monkeypatch.setenv("ENCORE_YOUTUBE_ID", film)
+    with pytest.raises(ValueError, match="eleven-character"):
+        run_operation(operator, release_input())
+    assert operator["calls"] == []
+
+
+def test_film_configuration_mismatch_refuses_promotion(operator, monkeypatch):
+    monkeypatch.setenv("ENCORE_YOUTUBE_ID", "_-OYOEZ-cIw")
+    result = run_operation(operator, release_input())
+    operator["film"] = "abcdefghijk"
+    result["operation"] = "promote"
+    before = len(mutations(operator))
+    with pytest.raises(ValueError, match="film configuration mismatch"):
+        run_operation(operator, result)
+    assert len(mutations(operator)) == before
+    assert operator["ordinary"] == BASELINE

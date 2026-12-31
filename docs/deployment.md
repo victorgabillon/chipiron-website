@@ -318,16 +318,24 @@ read when the Flask application starts. Local preview can use the export above
 before `./scripts/preview.sh`; restart that preview process after changing the value.
 The stable public address is `/ecosystem#encore` regardless of film version.
 
-For production, carry this variable into the candidate Cloud Run revision during
-our usual **authorized preview → verify → promote** release. Configuration is a
-revision property, not an image build argument: do not bake the ID into JavaScript
-or rebuild the film assets to switch videos. The current release controller keeps
-existing service environment values; initial activation therefore needs an
-explicitly reviewed candidate configuration change in that deployment operation.
-Do not update the live service directly or bypass the exact-image and preview
-checks. Record the candidate's effective value with its release receipt, verify
-it before promotion, and preserve the previous revision/configuration for rollback.
-No deployment or cloud configuration is performed by the local cinema tests.
+For production, set the repository Actions variable `ENCORE_YOUTUBE_ID` to the
+same value (it is an intentionally discoverable video ID, not a credential):
+
+```sh
+gh variable set ENCORE_YOUTUBE_ID --repo victorgabillon/chipiron-website --body '_-OYOEZ-cIw'
+```
+
+The existing manual release workflow passes this variable to the server on its
+new, zero-traffic candidate revision. Invalid values stop before any cloud action;
+empty values disable the film. Only this environment key is updated; other service
+settings remain untouched. The release receipt captures the value, and readiness
+and promotion checks verify it on the immutable candidate revision. Changing the
+Actions variable later cannot silently change a staged candidate. Promotion uses
+the value recorded during preview; rollback restores the original revision and
+its original environment. Do not update the live service directly or rebuild an
+image merely to switch films. Use the usual authorized preview → verify → promote
+sequence with a retained qualified image. No cloud configuration is changed by
+local tests.
 
 Check the real video manually on the candidate: discovery shows only the poster,
 then play the full film and both chapters, try native fullscreen, and close with
