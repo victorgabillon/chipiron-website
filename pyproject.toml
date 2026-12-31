@@ -30,7 +30,7 @@ include = ["flaskapp", "flaskapp.*"]
 
 [tool.setuptools.package-data]
 flaskapp = [
-    "templates/*.html", "static/main.css", "static/scripts.js",
+    "templates/*.html", "static/main.css", "static/scripts.js", "static/encore.css", "static/encore.js",
     "static/morpion.css", "static/morpion.js", "static/morpion-example.json",
     "static/Chipiron.svg", "static/Chipiron-horizontal.svg",
     "static/family/README.md", "static/family/brand/*", "static/family/fonts/*", "static/family/pieces/*",

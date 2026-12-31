@@ -78,6 +78,13 @@ def check(
         illustration = "/static/family/illustrations/chipiron-search.webp"
         if family_assets and path == "/about" and illustration.encode() in content:
             paths.append(illustration)
+        if family_assets and path == "/ecosystem" and b"encore-family.webp" in content:
+            paths += [
+                "/static/encore.css",
+                "/static/encore.js",
+                "/static/family/illustrations/encore-family.webp",
+                "/static/family/illustrations/encore-poster.webp",
+            ]
     if morpion or morpion_5d:
         code, initial = request("/api/morpion/position", {"moves": []})
         assert code == 200 and initial["legal_count"] == 28 and len(initial["points"]) == 36

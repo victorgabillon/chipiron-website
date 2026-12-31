@@ -301,3 +301,52 @@ pass before review. A new accepted release then follows the same main-image,
 preview and explicit-promotion sequence above. Never substitute Git main, a
 local source path or an unreleased wheel for the official package.
 [Dependabot scheduling and filtering](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference).
+
+## Optional Ecosystem film
+
+The only film configuration is the **server environment variable**
+`ENCORE_YOUTUBE_ID`. For the supplied unlisted V10:
+
+```sh
+export ENCORE_YOUTUBE_ID='_-OYOEZ-cIw'
+```
+
+Keep the initial underscore and hyphen. The application accepts exactly eleven
+ASCII letters, digits, underscores or hyphens; it never accepts a URL. An absent
+or invalid value leaves the expedition photo visible but disabled. The value is
+read when the Flask application starts. Local preview can use the export above
+before `./scripts/preview.sh`; restart that preview process after changing the value.
+The stable public address is `/ecosystem#encore` regardless of film version.
+
+For production, set the repository Actions variable `ENCORE_YOUTUBE_ID` to the
+same value (it is an intentionally discoverable video ID, not a credential):
+
+```sh
+gh variable set ENCORE_YOUTUBE_ID --repo victorgabillon/chipiron-website --body '_-OYOEZ-cIw'
+```
+
+The existing manual release workflow passes this variable to the server on its
+new, zero-traffic candidate revision. Invalid values stop before any cloud action;
+empty values disable the film. Only this environment key is updated; other service
+settings remain untouched. The release receipt captures the value, and readiness
+and promotion checks verify it on the immutable candidate revision. Changing the
+Actions variable later cannot silently change a staged candidate. Promotion uses
+the value recorded during preview; rollback restores the original revision and
+its original environment. Do not update the live service directly or rebuild an
+image merely to switch films. Use the usual authorized preview → verify → promote
+sequence with a retained qualified image. No cloud configuration is changed by
+local tests.
+
+Check the real video manually on the candidate: discovery shows only the poster,
+then play the full film and both chapters, try native fullscreen, and close with
+Escape, the cross and Back. Confirm audio stops and focus returns. JavaScript-off
+visitors get the exact YouTube fallback. The unlisted link becomes discoverable
+by website visitors; this is intentional. No new upload or channel-setting change
+is required. YouTube seek positions can align to nearby keyframes; the requested
+chapter starts are 0 and 180 seconds.
+
+Only configured Ecosystem responses add
+`frame-src https://www.youtube-nocookie.com` to the existing CSP. All scripts,
+styles, artwork and fonts remain local; no iframe is created before a play gesture.
+The embed retains native controls/fullscreen and sends only the origin as its
+cross-origin referrer. No MP4 is stored in this repository.

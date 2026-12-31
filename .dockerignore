@@ -26,3 +26,5 @@
 !flaskapp/static/morpion.css
 !flaskapp/static/morpion.js
 !flaskapp/static/morpion-example.json
+!flaskapp/static/encore.css
+!flaskapp/static/encore.js

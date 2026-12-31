@@ -33,6 +33,7 @@ jobs:
       WEBSITE_DEPLOYMENT_ENABLED: ${{ vars.WEBSITE_DEPLOYMENT_ENABLED }}
       RELEASE_OPERATION: ${{ inputs.operation }}
       SOURCE_RUN_ID: ${{ inputs.run_id }}
+      ENCORE_YOUTUBE_ID: ${{ vars.ENCORE_YOUTUBE_ID }}
       PHASE_TIMINGS_FILE: work/release/phase-timings.jsonl
     steps:
       - name: Set temporary registry configuration
