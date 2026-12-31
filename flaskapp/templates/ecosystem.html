@@ -1,7 +1,26 @@
 {% extends "layout.html" %}
 {% block title %}Ecosystem · Chipiron{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='encore.css') }}">
+{% if encore_id %}<script src="{{ url_for('static', filename='encore.js') }}" defer></script>{% endif %}
+{% endblock %}
 {% block content %}
+<div class="ecosystem-intro">
 <section class="learn-hero"><p class="eyebrow">THE PROJECTS</p><h1>What Chipiron is built from</h1><p>Chipiron connects Python libraries for game rules, tree search, neural evaluation and configuration. Some search and game operations also have optional Rust backends.</p><a href="/">Play a game</a> · <a href="/about">Understand the engine</a></section>
+{% if encore_id %}
+  <a id="encore-door" class="encore-door" aria-label="A souvenir from the expedition. Open Cinéma des profondeurs" aria-haspopup="dialog" aria-controls="encore-room" href="{{ url_for('ecosystem') }}#encore">
+    <img src="{{ url_for('static', filename='family/illustrations/encore-family.webp') }}" width="720" height="504" alt="">
+  </a>
+{% else %}
+  <button class="encore-door" type="button" disabled aria-label="Expedition photograph. Film unavailable">
+    <img src="{{ url_for('static', filename='family/illustrations/encore-family.webp') }}" width="720" height="504" alt="">
+  </button>
+{% endif %}
+</div>
+{% if encore_id %}
+<noscript><p><a href="https://www.youtube.com/watch?v={{ encore_id }}" lang="fr">Voir Encore ! sur YouTube</a></p></noscript>
+{% include "_encore.html" %}
+{% endif %}
 <div class="ecosystem-grid">
 {% for name,role,description,example,repository in [
 ('Chipiron','Main application','The main repository connects the other libraries to play games with tree search and train or evaluate neural networks in different game environments.','It provides the desktop game interface and tools for running learning experiments.','chipiron'),

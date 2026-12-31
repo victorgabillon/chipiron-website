@@ -10,7 +10,7 @@ python -m scripts.check_dependencies
 ruff check --no-fix .
 ruff format --check .
 git diff --check
-timeout 90 python -m pytest -q -x tests/test_games.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py tests/test_build_cache.py tests/test_phase_timings.py tests/test_search_budget_probe.py
+timeout 90 python -m pytest -q -x tests/test_games.py tests/test_encore.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py tests/test_build_cache.py tests/test_phase_timings.py tests/test_search_budget_probe.py
 timeout 65 node tests/browser-smoke.mjs
 ```
 
@@ -181,3 +181,33 @@ that section of the existing browser check and labels the receipt as partial;
 ordinary CI still runs the full selection. Final installed/container qualification
 also requires its page, packaged assets and both variants; old public rollback
 probes opt in with `--morpion` (5T) or `--morpion-5d` (both) only when supported.
+
+## Ecosystem cinema
+
+`tests/test_encore.py` covers missing/invalid/valid `ENCORE_YOUTUBE_ID`, the exact
+leading underscore/hyphen, the six unchanged project cards, the no-JavaScript
+YouTube link and the Ecosystem-only CSP extension. The ordinary consumer selection
+includes these cases. No video or external network access is needed.
+
+The existing browser harness also runs `tests/encore-browser.mjs`. It intercepts
+YouTube requests with an inert player fixture; it does **not** certify real video
+availability, playback, audio, fullscreen behavior inside YouTube or exact seek
+accuracy. It checks deferred loading, both chapter offsets, keyboard/touch,
+Escape/close/Back/Forward, document navigation, focus, reduced motion, contrast,
+no-JavaScript fallback and 320/390/768/1440 layouts (plus short landscape).
+For a cinema-only change, use `BROWSER_SCOPE=encore` with the same harness; the
+receipt explicitly labels this partial selection. Ordinary CI runs every section.
+Use the network-isolated browser procedure in `local-preview.md` locally.
+
+The installed-wheel and container HTTP gates require the local cinema assets.
+The container probe detects the photo in Ecosystem before requiring them, keeping
+legacy rollback targets compatible. A real browser check on the release candidate
+must confirm the unlisted video and both chapters before production promotion;
+never call intercepted playback a real-video pass.
+
+The room keeps focus on its close control after starting playback, so Escape
+remains a site action. After the visitor explicitly focuses the cross-origin
+YouTube player (or enters fullscreen), YouTube/browser keyboard handling takes
+precedence; the host cannot observe or override its key events. The visible close
+control and browser Back still destroy the iframe. Real-video review must cover
+this boundary rather than treating an inert iframe as YouTube keyboard evidence.

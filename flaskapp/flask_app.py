@@ -1,5 +1,8 @@
 """Validated, stateless HTTP game boundary for the pinned Chipiron engine."""
 
+import os
+import re
+
 from flask import Flask, jsonify, render_template, request
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge, UnsupportedMediaType
 
@@ -18,9 +21,16 @@ from flaskapp.search import SearchBusy, SearchFailed, search
 def create_app(config: dict | None = None) -> Flask:
     app = Flask(__name__)
     app.config.update(MAX_CONTENT_LENGTH=16384, SEARCH=search)
+    app.config["ENCORE_YOUTUBE_ID"] = os.environ.get("ENCORE_YOUTUBE_ID", "")
     if config:
         app.config.update(config)
     identity = build_identity()
+    candidate = app.config.get("ENCORE_YOUTUBE_ID")
+    encore_id = (
+        candidate
+        if isinstance(candidate, str) and re.fullmatch(r"[a-zA-Z0-9_-]{11}", candidate)
+        else None
+    )
 
     @app.get("/")
     def index():
@@ -42,7 +52,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.get("/ecosystem")
     def ecosystem():
-        return render_template("ecosystem.html", identity=identity)
+        return render_template("ecosystem.html", identity=identity, encore_id=encore_id)
 
     @app.get("/healthz")
     def health():
@@ -118,6 +128,10 @@ def create_app(config: dict | None = None) -> Flask:
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
         )
+        if request.endpoint == "ecosystem" and encore_id:
+            response.headers["Content-Security-Policy"] += (
+                "; frame-src https://www.youtube-nocookie.com"
+            )
         return response
 
     return app

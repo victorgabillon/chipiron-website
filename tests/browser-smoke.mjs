@@ -1,5 +1,6 @@
 /* Native Chrome/CDP smoke checks. Delayed replies are labelled fixtures. */
 import fs from "node:fs";
+import { checkEncore } from "./encore-browser.mjs";
 
 import os from "node:os";
 
@@ -24,7 +25,8 @@ const checks = [], errors = [];
 const python = process.env.PYTHON || "python";
 
 const server = spawn(python, [ "-m", "tests.browser_server" ], {
-  stdio: [ "ignore", "pipe", "pipe" ]
+  stdio: [ "ignore", "pipe", "pipe" ],
+  env: {...process.env, ENCORE_YOUTUBE_ID: "_-OYOEZ-cIw"}
 });
 
 const serverLog = fs.createWriteStream(path.join(output, "browser-server.log"));
@@ -41,6 +43,7 @@ let socket, session;
 let morpionActive = false, morpionSearches = 0;
 
 let serial = 0;
+const youtubeRequests = [];
 
 const pending = new Map;
 
@@ -86,6 +89,9 @@ try {
         pending.delete(message.id);
         message.error ? action.reject(Error(JSON.stringify(message.error))) : action.resolve(message.result);
       }
+    } else if (message.method === "Fetch.requestPaused") {
+      youtubeRequests.push(message.params.request.url);
+      send("Fetch.fulfillRequest", {requestId:message.params.requestId,responseCode:200,responseHeaders:[{name:"Content-Type",value:"text/html"}],body:Buffer.from("<!doctype html><title>Intercepted player fixture</title><button>Player fixture</button>").toString("base64")}).catch(error=>errors.push(String(error)));
     } else if (message.method === "Runtime.exceptionThrown") {
       errors.push(message.params.exceptionDetails.text);
     } else if (message.method === "Network.requestWillBeSent" && morpionActive && message.params.request.url.endsWith('/api/move')) {
@@ -117,6 +123,7 @@ try {
   await send("Page.enable");
   await send("Runtime.enable");
   await send("Network.enable");
+  await send("Fetch.enable", {patterns:[{urlPattern:"https://*.youtube-nocookie.com/*"},{urlPattern:"https://*.youtube.com/*"},{urlPattern:"https://*.googlevideo.com/*"}]});
   const evaluate = async expression => {
     const result = await send("Runtime.evaluate", {
       expression: expression,
@@ -159,6 +166,7 @@ try {
     deviceScaleFactor: 1,
     mobile: false
   });
+  if (process.env.BROWSER_SCOPE !== "encore") {
   if (process.env.BROWSER_SCOPE !== "morpion") {
   await send("Page.navigate", {
     url: `http://127.0.0.1:${port}/`
@@ -810,10 +818,12 @@ try {
   await wait("document.querySelectorAll('.project-card').length===6 && [...document.querySelectorAll('.project-card img')].every(image=>image.complete && image.naturalWidth>0)", "Ecosystem shows all six existing family mascots");
   if (!await evaluate("document.documentElement.scrollWidth<=360 && [...document.querySelectorAll('.project-card img')].every(image=>getComputedStyle(image).width==='120px') && new Set([...document.querySelectorAll('.project-card img')].map(image=>getComputedStyle(image).backgroundColor)).size===6")) throw Error('Ecosystem mascot size, role colors or mobile layout failed');
   }
+  }
+  if (process.env.BROWSER_SCOPE !== "morpion") await checkEncore({send,evaluate,wait,click,tapBoard,checks,youtubeRequests,output,port});
   if (errors.length) throw Error(JSON.stringify(errors));
   const receipt = {
     status: "passed",
-    scope: process.env.BROWSER_SCOPE === "morpion" ? "morpion only; real rules, no engine searches" : "full browser selection",
+    scope: process.env.BROWSER_SCOPE === "encore" ? "Encore only; intercepted YouTube player, no real video" : process.env.BROWSER_SCOPE === "morpion" ? "morpion only; real rules, no engine searches" : "full browser selection",
     engine: "delayed legal-reply fixture; candidate values are labelled presentation fixtures, not real search evidence; engine routes are tested separately",
     checks: checks
   };

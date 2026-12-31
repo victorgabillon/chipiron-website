@@ -9,7 +9,9 @@ import pytest
 from scripts import check_service, monitor_release
 
 
-def http_fixture(monkeypatch, *, illegal=False, missing_asset=None, disjoint=True, search_art=True):
+def http_fixture(
+    monkeypatch, *, illegal=False, missing_asset=None, disjoint=True, search_art=True, encore=False
+):
     class Response(io.BytesIO):
         status = 200
 
@@ -22,6 +24,8 @@ def http_fixture(monkeypatch, *, illegal=False, missing_asset=None, disjoint=Tru
             )
         if path in ("/healthz", "/readyz"):
             raise urllib.error.HTTPError(req.full_url, 404, "reserved edge path", {}, io.BytesIO())
+        if path == "/ecosystem" and encore:
+            return Response(b'<img src="/static/family/illustrations/encore-family.webp">')
         if path == "/about" and search_art:
             return Response(b'<img src="/static/family/illustrations/chipiron-search.webp">')
         if path == "/version":
@@ -161,3 +165,27 @@ def test_family_rollback_before_search_illustration_keeps_original_assets(monkey
         missing_asset="/static/family/illustrations/chipiron-search.webp",
     )
     assert check_service.check("https://fixture.run.app", "fixture", family_assets=True)["samples"]
+
+
+@pytest.mark.parametrize(
+    "asset",
+    [
+        "encore.css",
+        "encore.js",
+        "family/illustrations/encore-family.webp",
+        "family/illustrations/encore-poster.webp",
+    ],
+)
+def test_encore_assets_required_when_photo_is_served(monkeypatch, asset):
+    http_fixture(monkeypatch, encore=True, missing_asset="/static/" + asset)
+    with pytest.raises(AssertionError):
+        check_service.check(
+            "https://fixture.run.app", "fixture", family_assets=True, engine_version="0.4.0"
+        )
+
+
+def test_legacy_rollback_does_not_require_encore_assets(monkeypatch):
+    http_fixture(monkeypatch, encore=False, missing_asset="/static/encore.css")
+    check_service.check(
+        "https://fixture.run.app", "fixture", family_assets=True, engine_version="0.4.0"
+    )
