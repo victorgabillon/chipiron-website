@@ -1,0 +1,74 @@
+name: Website editorial content
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Preview reviewed bytes, publish, or restore a retained version
+        type: choice
+        options: [preview, publish, restore]
+        required: true
+      review:
+        description: Base64 of the exact review JSON (maximum 32 KiB decoded)
+        type: string
+        required: true
+      reviewed_hash:
+        description: SHA256 of the reviewed JSON bytes
+        type: string
+        required: true
+      policy_reviewed:
+        description: I approved copy scope and any film source, playback, labels and 0/180s chapters
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: chipiron-europe-west1-release
+  cancel-in-progress: false
+jobs:
+  editorial:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && vars.WEBSITE_EDITORIAL_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment: ${{ inputs.operation == 'preview' && 'cloud-preview' || 'cloud-production' }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      WEBSITE_EDITORIAL_ENABLED: ${{ vars.WEBSITE_EDITORIAL_ENABLED }}
+      CONTENT_BUCKET: ${{ vars.WEBSITE_EDITORIAL_BUCKET }}
+      EDITORIAL_OPERATION: ${{ inputs.operation }}
+      EDITORIAL_REVIEW: ${{ inputs.review }}
+      EDITORIAL_REVIEW_HASH: ${{ inputs.reviewed_hash }}
+      EDITORIAL_POLICY_REVIEWED: ${{ inputs.policy_reviewed }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.6'
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+        with:
+          version: '596.0.2'
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        id: cloud-auth
+        with:
+          workload_identity_provider: ${{ vars.WEBSITE_EDITORIAL_WIF_PROVIDER }}
+          service_account: website-editorial@chipironchess.iam.gserviceaccount.com
+          project_id: chipironchess
+          token_format: access_token
+          access_token_lifetime: 300s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Validate, recheck, and execute exactly one typed operation
+        env:
+          CLOUDSDK_AUTH_ACCESS_TOKEN: ${{ steps.cloud-auth.outputs.access_token }}
+        run: timeout --kill-after=5 110 python -m scripts.editorial workflow
+      - name: Retain the exact review, attempt and verification
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: editorial-${{ github.run_id }}-${{ github.run_attempt }}
+          path: work/editorial-receipt.json
+          retention-days: 90
+          if-no-files-found: warn

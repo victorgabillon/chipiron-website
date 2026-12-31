@@ -49,7 +49,7 @@ jobs:
           ruff check --no-fix .
           ruff format --check .
           git diff --check
-          python -m scripts.phase_timings consumer_checks -- timeout 90 python -m pytest -q -x tests/test_games.py tests/test_encore.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py tests/test_build_cache.py tests/test_phase_timings.py tests/test_search_budget_probe.py
+          python -m scripts.phase_timings consumer_checks -- timeout 90 python -m pytest -q -x tests/test_games.py tests/test_encore.py tests/test_editorial.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py tests/test_build_cache.py tests/test_phase_timings.py tests/test_search_budget_probe.py
       - name: Installed wheel, assets, model and real engine without source imports
         run: |
           python -m scripts.phase_timings wheel_build -- python -c "from setuptools.build_meta import build_wheel; build_wheel('work/dist')"
@@ -60,6 +60,14 @@ jobs:
           PHASE_TIMINGS_FILE="$GITHUB_WORKSPACE/work/phase-timings.jsonl" WEBSITE_COMMIT="$GITHUB_SHA" python "$WEBSITE_CHECKOUT/scripts/phase_timings.py" installed_check -- timeout 60 python -I "$GITHUB_WORKSPACE/scripts/check_installed.py" > "$GITHUB_WORKSPACE/work/package-receipt.json"
       - name: Browser controls, races and responsive layout
         run: python -m scripts.phase_timings browser_check -- timeout 65 node tests/browser-smoke.mjs
+      - name: Editorial preview, cache propagation and cinema controls
+        env:
+          BROWSER_SCOPE: editorial
+          BROWSER_OUTPUT: work/editorial-browser
+          TMPDIR: ${{ runner.temp }}/editorial-browser
+        run: |
+          mkdir -p "$TMPDIR"
+          python -m scripts.phase_timings editorial_browser_check -- timeout 65 node tests/browser-smoke.mjs
       - name: Restore exact compatible Docker layers
         id: layers
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5

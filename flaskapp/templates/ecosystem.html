@@ -6,7 +6,7 @@
 {% endblock %}
 {% block content %}
 <div class="ecosystem-intro">
-<section class="learn-hero"><p class="eyebrow">THE PROJECTS</p><h1>What Chipiron is built from</h1><p>Chipiron connects Python libraries for game rules, tree search, neural evaluation and configuration. Some search and game operations also have optional Rust backends.</p><a href="/">Play a game</a> · <a href="/about">Understand the engine</a></section>
+<section class="learn-hero"><p class="eyebrow">THE PROJECTS</p><h1>What Chipiron is built from</h1><p class="editorial-copy">{{ ecosystem_intro|default('Chipiron connects Python libraries for game rules, tree search, neural evaluation and configuration. Some search and game operations also have optional Rust backends.') }}</p><a href="/">Play a game</a> · <a href="/about">Understand the engine</a></section>
 {% if encore_id %}
   <a id="encore-door" class="encore-door" aria-label="A souvenir from the expedition. Open Cinéma des profondeurs" aria-haspopup="dialog" aria-controls="encore-room" href="{{ url_for('ecosystem') }}#encore">
     <img src="{{ url_for('static', filename='family/illustrations/encore-family.webp') }}" width="720" height="504" alt="">

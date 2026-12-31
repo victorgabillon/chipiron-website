@@ -9,9 +9,11 @@ from urllib.parse import urlsplit
 from flask import abort, jsonify, request, send_from_directory
 from werkzeug.serving import WSGIRequestHandler, make_server
 
+from flaskapp.editorial import ContentCache
 from flaskapp.flask_app import create_app
 from flaskapp.games import DEFAULT_SEARCH_BUDGET, build_position, validate_search_budget
 from flaskapp.search import shutdown
+from scripts.editorial_store import LocalStore
 
 ASSETS = Path(__file__).with_name("preview")
 
@@ -70,14 +72,17 @@ def revision(roots, mode):
     return hashlib.sha256("\n".join(entries).encode()).hexdigest()
 
 
-def create_preview(mode="simulated"):
+def create_preview(mode="simulated", content_store=None):
     if mode not in {"simulated", "engine"}:
         raise ValueError("Choose simulated or engine mode.")
     config = {
         "TEMPLATES_AUTO_RELOAD": True,
         "SEND_FILE_MAX_AGE_DEFAULT": 0,
         "TRUSTED_HOSTS": ["localhost", "127.0.0.1"],
+        "CONTENT_GCS_BUCKET": "",  # This preview remains offline even in a cloud-configured shell.
     }
+    if content_store:
+        config["CONTENT_CACHE"] = ContentCache(LocalStore(content_store))
     if mode == "simulated":
         config["SEARCH"] = simulated_reply
     app = create_app(config)
@@ -142,10 +147,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("simulated", "engine"), default="simulated")
     parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--content-store", type=Path, help="Local fake versioned object database")
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
         parser.error("Choose an unprivileged port between 1024 and 65535.")
-    app = create_preview(args.mode)
+    app = create_preview(args.mode, args.content_store)
     server = make_server(
         "127.0.0.1", args.port, app, threaded=True, request_handler=PreviewRequests
     )

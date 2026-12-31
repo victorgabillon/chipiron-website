@@ -10,8 +10,10 @@ python -m scripts.check_dependencies
 ruff check --no-fix .
 ruff format --check .
 git diff --check
-timeout 90 python -m pytest -q -x tests/test_games.py tests/test_encore.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py tests/test_build_cache.py tests/test_phase_timings.py tests/test_search_budget_probe.py
+timeout 90 python -m pytest -q -x tests/test_games.py tests/test_encore.py tests/test_editorial.py tests/test_api.py tests/test_evidence.py tests/test_search.py tests/test_container_runner.py tests/test_image_archive.py tests/test_release.py tests/test_release_updates.py tests/test_release_probes.py tests/test_preview_supervisor.py tests/test_local_preview.py tests/test_morpion.py tests/test_build_cache.py tests/test_phase_timings.py tests/test_search_budget_probe.py
 timeout 65 node tests/browser-smoke.mjs
+# Use a task-owned empty TMPDIR for the conditional editorial fixture store.
+BROWSER_SCOPE=editorial BROWSER_OUTPUT=work/editorial-browser timeout 65 node tests/browser-smoke.mjs
 ```
 
 The Python checks exercise installed Chipiron 0.3.0 through both real Flask move
@@ -183,6 +185,15 @@ also requires its page, packaged assets and both variants; old public rollback
 probes opt in with `--morpion` (5T) or `--morpion-5d` (both) only when supported.
 
 ## Ecosystem cinema
+
+Editorial schema/store/publisher regressions are in `tests/test_editorial.py`.
+They use no cloud services or engine searches. The separate `BROWSER_SCOPE=editorial`
+selection runs the existing Encore checks and real 12-second refreshes on the
+local-preview app, including copy/video/disable/restore. Supply an empty task-owned
+`TMPDIR`; do not overwrite a retained fixture database. This is separate from the
+unchanged full browser selection, and both are required by CI. Local browsers still
+need OS outbound isolation. See [the editorial contract](editorial-publication.md)
+for semantic review, fallback, migration, costs and the remaining public evidence.
 
 `tests/test_encore.py` covers missing/invalid/valid `ENCORE_YOUTUBE_ID`, the exact
 leading underscore/hyphen, the six unchanged project cards, the no-JavaScript

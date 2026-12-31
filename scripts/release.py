@@ -147,7 +147,19 @@ def probe(url, identity, name):
         all(actual.get(key) == identity[key] for key in IDENTITY_KEYS), "Live identity mismatch"
     )
     require(actual["revision"] == name, "Probe reached a different revision")
+    require_editorial_identity(actual)
     return result
+
+
+def require_editorial_identity(identity):
+    """After migration, a legacy app cannot silently roll back published content."""
+    bucket = os.environ.get("WEBSITE_EDITORIAL_BUCKET", "")
+    if bucket:
+        require(
+            identity.get("editorial_schema") == 1
+            and identity.get("editorial_source") == hashlib.sha256(bucket.encode()).hexdigest(),
+            "Editorial source/schema incompatible; legacy rollback requires an explicit migration plan",
+        )
 
 
 def wait_preview_route(url, identity, name):
@@ -345,6 +357,7 @@ def arm_supervisor(data):
 
 def restore(data):
     old = data["baseline"]
+    require_editorial_identity(old.get("identity", {}))
     revision(old["revision"], old["digest"])
     current = service()
     require(
@@ -443,6 +456,15 @@ def execute(directory, runtime_account):
             data["mutation_uncertain"] = True
             save()
             with measure("revision_import"):
+                editorial_bucket = os.environ.get("WEBSITE_EDITORIAL_BUCKET", "")
+                require(
+                    not editorial_bucket
+                    or re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", editorial_bucket),
+                    "Invalid editorial bucket",
+                )
+                content_environment = f"ENCORE_YOUTUBE_ID={film}"
+                if editorial_bucket:
+                    content_environment += f",CONTENT_GCS_BUCKET={editorial_bucket}"
                 cloud(
                     "deploy",
                     SERVICE,
@@ -458,7 +480,7 @@ def execute(directory, runtime_account):
                     "--no-cpu-boost",
                     "--cpu-throttling",
                     "--no-traffic",
-                    f"--update-env-vars=ENCORE_YOUTUBE_ID={film}",
+                    f"--update-env-vars={content_environment}",
                 )
             # Activate routing only after checking the ready immutable revision
             # and the captured baseline again.
