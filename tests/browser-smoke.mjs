@@ -680,6 +680,8 @@ try {
         }
       }
       if(!await evaluate(`document.documentElement.scrollWidth<=${width} && new Set([...document.querySelectorAll('.morpion-choice-grid [data-line-choice] > circle')].map(e=>e.getAttribute('cy'))).size===4`)) throw Error('Grid must fit the screen in four direction rows');
+      // Start outside the rebuilt grid so each variant gets a real pointerenter.
+      if(width===1280) await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
       await evaluate(`document.querySelector('[data-line-choice="${count-1}"]').focus()`);
       await wait(`document.querySelector('.morpion-choice-preview path') && document.getElementById('morpion-count').textContent==='${moves}'`, `${variant} grid focus only previews at ${width}px`);
       if(width===320) {
