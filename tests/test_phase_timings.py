@@ -2,9 +2,11 @@
 
 import io
 import json
+import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts import build_cache
 from scripts import phase_timings as timing
@@ -19,6 +21,29 @@ def receipt(tmp_path, monkeypatch):
 
 def rows(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def test_ci_timing_commands_accept_registered_phases(receipt, monkeypatch):
+    workflow = yaml.safe_load(Path(".github/workflows/ci.yaml").read_text())
+    phases = [
+        phase
+        for step in workflow["jobs"]["consumer"]["steps"]
+        for phase in re.findall(
+            r"\b(?:scripts\.phase_timings|phase_timings\.py[\"']?) ([a-z_]+) --",
+            step.get("run", ""),
+        )
+    ]
+    assert phases
+    commands = []
+    monkeypatch.setattr(
+        timing.subprocess, "run", lambda command, **kwargs: commands.append((command, kwargs))
+    )
+    for phase in phases:
+        monkeypatch.setattr(timing.sys, "argv", ["phase_timings", phase, "--", "fixture"])
+        timing.main()
+    assert commands == [(["fixture"], {"check": True})] * len(phases)
+    assert [row["phase"] for row in rows(receipt)] == phases
+    assert all(row["status"] == "passed" for row in rows(receipt))
 
 
 def test_failure_timing_contains_no_arguments_secrets_or_exception_text(receipt, monkeypatch):
