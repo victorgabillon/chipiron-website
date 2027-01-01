@@ -33,6 +33,11 @@ if __name__ == "__main__":
         store.put(replace(Content(), video="_-OYOEZ-cIw").raw, 0)
         app = create_preview(content_store=store.path)
 
+        @app.before_request
+        def delayed_editorial_style():
+            if request.path == "/static/main.css" and app.config.pop("DELAY_EDITORIAL_CSS", False):
+                time.sleep(0.25)  # DOM presence alone must not qualify multiline rendering.
+
         @app.post("/_fixtures/editorial")
         def edit_content():
             operation = request.get_json()["operation"]
@@ -46,7 +51,7 @@ if __name__ == "__main__":
                 "restore": {"restore": 1},
             }
             raw = canonical(preview(store, LOCAL_TARGET, **edits[operation]))
-            return publish(
+            result = publish(
                 store,
                 raw,
                 sha256(raw),
@@ -54,6 +59,9 @@ if __name__ == "__main__":
                 lambda v: {"fixture": v.generation},
                 approved=True,
             )
+            if operation == "copy":
+                app.config["DELAY_EDITORIAL_CSS"] = True
+            return result
 
     @app.get("/_fixtures/<name>")
     def fixture(name):

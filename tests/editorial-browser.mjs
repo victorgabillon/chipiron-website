@@ -4,7 +4,7 @@ import path from 'node:path';
 
 export async function checkEditorial({send,evaluate,wait,click,checks,youtubeRequests,output,port}) {
   const origin = `http://127.0.0.1:${port}`;
-  const navigate = async route => {await send('Page.navigate',{url:origin+route}); await wait("document.querySelector('.editorial-copy')", 'editable page rendered');};
+  const navigate = async route => {await send('Page.navigate',{url:origin+route}); await wait("document.readyState==='complete' && location.pathname==="+JSON.stringify(route.split('#')[0])+" && document.querySelector('.editorial-copy')", 'editable page and styles loaded');};
   const edit = operation => evaluate(`fetch('/_fixtures/editorial',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:${JSON.stringify(operation)}})}).then(r=>r.json())`);
   await navigate('/about');
   await edit('copy');
