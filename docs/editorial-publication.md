@@ -146,8 +146,10 @@ contains `CONTENT_GCS_BUCKET`. Multiline layout is rendered with `white-space: p
    only to this pool's repository principal set on the editorial account. Request
    300-second tokens. Preserve current production approval/protected-branch settings;
    do not weaken them to meet the timing target.
-6. Seed **exactly** the current reviewed Learn/Ecosystem text and film `_-OYOEZ-cIw`
-   as schema 1 with `ifGenerationMatch=0`. Record
+6. Seed **exactly** the then-current reviewed Learn/Ecosystem text and film
+   as schema 1 with `ifGenerationMatch=0`. The requested film is now V29
+   (`AT5r0OdWvnc`); confirm the actual approved/deployed ID at activation rather than
+   copying a historical demo ID. Record
    generation/hash. Configure `WEBSITE_EDITORIAL_BUCKET` and the new WIF provider,
    and deploy the content-aware image with `CONTENT_GCS_BUCKET` using the existing
    release. Verify cold/warm text and real film before promotion. While the migration

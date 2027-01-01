@@ -124,6 +124,7 @@ jobs:
             work/browser-receipt.json
             work/website-*.png
             work/encore-*.png
+            work/editorial-browser/
             work/search-budget-receipt.json
             work/container-receipt.json
             work/package-receipt.json
