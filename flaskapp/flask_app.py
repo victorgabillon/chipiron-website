@@ -3,9 +3,11 @@
 import os
 import re
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, g, jsonify, render_template, request
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge, UnsupportedMediaType
 
+from flaskapp.content_store import GCSStore
+from flaskapp.editorial import SCHEMA, Content, ContentCache, Snapshot, sha256
 from flaskapp.games import (
     QUALIFIED_SEARCH_BUDGETS,
     InvalidGame,
@@ -22,6 +24,7 @@ def create_app(config: dict | None = None) -> Flask:
     app = Flask(__name__)
     app.config.update(MAX_CONTENT_LENGTH=16384, SEARCH=search)
     app.config["ENCORE_YOUTUBE_ID"] = os.environ.get("ENCORE_YOUTUBE_ID", "")
+    app.config["CONTENT_GCS_BUCKET"] = os.environ.get("CONTENT_GCS_BUCKET", "")
     if config:
         app.config.update(config)
     identity = build_identity()
@@ -31,6 +34,19 @@ def create_app(config: dict | None = None) -> Flask:
         if isinstance(candidate, str) and re.fullmatch(r"[a-zA-Z0-9_-]{11}", candidate)
         else None
     )
+    content_cache = app.config.get("CONTENT_CACHE")
+    bucket = app.config["CONTENT_GCS_BUCKET"]
+    if content_cache is None and bucket:
+        content_cache = ContentCache(GCSStore(bucket))
+    content_source = sha256(bucket.encode()) if bucket else "local" if content_cache else "legacy"
+
+    def page_content():
+        g.editorial = (
+            content_cache.get()
+            if content_cache is not None
+            else Snapshot(Content(video=encore_id), 0, "legacy-environment")
+        )
+        return g.editorial.content
 
     @app.get("/")
     def index():
@@ -48,11 +64,17 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.get("/about")
     def about():
-        return render_template("about.html", identity=identity)
+        return render_template("about.html", identity=identity, learn_intro=page_content().learn)
 
     @app.get("/ecosystem")
     def ecosystem():
-        return render_template("ecosystem.html", identity=identity, encore_id=encore_id)
+        content = page_content()
+        return render_template(
+            "ecosystem.html",
+            identity=identity,
+            encore_id=content.video,
+            ecosystem_intro=content.ecosystem,
+        )
 
     @app.get("/healthz")
     def health():
@@ -65,7 +87,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.get("/version")
     def version():
-        return jsonify(identity)
+        return jsonify(identity | {"editorial_schema": SCHEMA, "editorial_source": content_source})
 
     @app.post("/api/position")
     def position():
@@ -128,7 +150,13 @@ def create_app(config: dict | None = None) -> Flask:
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
         )
-        if request.endpoint == "ecosystem" and encore_id:
+        snapshot = getattr(g, "editorial", None)
+        if snapshot:
+            response.headers["X-Content-Generation"] = str(snapshot.generation)
+            response.headers["X-Content-SHA256"] = snapshot.content.digest
+            response.headers["X-Content-State"] = snapshot.state
+            response.headers["X-Content-Schema"] = str(SCHEMA)
+        if request.endpoint == "ecosystem" and snapshot and snapshot.content.video:
             response.headers["Content-Security-Policy"] += (
                 "; frame-src https://www.youtube-nocookie.com"
             )

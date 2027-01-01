@@ -1,6 +1,7 @@
 /* Native Chrome/CDP smoke checks. Delayed replies are labelled fixtures. */
 import fs from "node:fs";
 import { checkEncore } from "./encore-browser.mjs";
+import { checkEditorial } from "./editorial-browser.mjs";
 
 import os from "node:os";
 
@@ -166,7 +167,7 @@ try {
     deviceScaleFactor: 1,
     mobile: false
   });
-  if (process.env.BROWSER_SCOPE !== "encore") {
+  if (!["encore", "editorial"].includes(process.env.BROWSER_SCOPE)) {
   if (process.env.BROWSER_SCOPE !== "morpion") {
   await send("Page.navigate", {
     url: `http://127.0.0.1:${port}/`
@@ -679,6 +680,8 @@ try {
         }
       }
       if(!await evaluate(`document.documentElement.scrollWidth<=${width} && new Set([...document.querySelectorAll('.morpion-choice-grid [data-line-choice] > circle')].map(e=>e.getAttribute('cy'))).size===4`)) throw Error('Grid must fit the screen in four direction rows');
+      // Start outside the rebuilt grid so each variant gets a real pointerenter.
+      if(width===1280) await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
       await evaluate(`document.querySelector('[data-line-choice="${count-1}"]').focus()`);
       await wait(`document.querySelector('.morpion-choice-preview path') && document.getElementById('morpion-count').textContent==='${moves}'`, `${variant} grid focus only previews at ${width}px`);
       if(width===320) {
@@ -820,10 +823,11 @@ try {
   }
   }
   if (process.env.BROWSER_SCOPE !== "morpion") await checkEncore({send,evaluate,wait,click,tapBoard,checks,youtubeRequests,output,port});
+  if (process.env.BROWSER_SCOPE === "editorial") await checkEditorial({send,evaluate,wait,click,checks,youtubeRequests,output,port});
   if (errors.length) throw Error(JSON.stringify(errors));
   const receipt = {
     status: "passed",
-    scope: process.env.BROWSER_SCOPE === "encore" ? "Encore only; intercepted YouTube player, no real video" : process.env.BROWSER_SCOPE === "morpion" ? "morpion only; real rules, no engine searches" : "full browser selection",
+    scope: process.env.BROWSER_SCOPE === "editorial" ? "Editorial local preview and Encore; intercepted YouTube, no real video" : process.env.BROWSER_SCOPE === "encore" ? "Encore only; intercepted YouTube player, no real video" : process.env.BROWSER_SCOPE === "morpion" ? "morpion only; real rules, no engine searches" : "full browser selection",
     engine: "delayed legal-reply fixture; candidate values are labelled presentation fixtures, not real search evidence; engine routes are tested separately",
     checks: checks
   };

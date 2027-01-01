@@ -1,5 +1,10 @@
 # Website iteration and publication time
 
+The [editorial snapshot workflow](editorial-publication.md) now implements a local
+copy/video/disable/restore lane and a disabled cloud publisher. Its activation,
+costs and rollback limits are a proposal. No genuine public ≤120-second correction
+has been measured; the deployed baseline and timings below remain historical.
+
 Keep the current single-service architecture for now. Use the local preview for
 the editing loop, then improve dependency and Docker-layer reuse in the existing
 pipeline. Do not remove the exact-image or real API/browser gates to meet a time

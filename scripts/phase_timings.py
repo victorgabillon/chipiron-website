@@ -20,6 +20,7 @@ PHASES = {
     "wheel_install",
     "installed_check",
     "browser_check",
+    "editorial_browser_check",
     "container_build",
     "container_check",
     "archive_pipeline",

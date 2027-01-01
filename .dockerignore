@@ -5,6 +5,8 @@
 !flaskapp/
 !flaskapp/__init__.py
 !flaskapp/flask_app.py
+!flaskapp/content_store.py
+!flaskapp/editorial.py
 !flaskapp/games.py
 !flaskapp/identity.py
 !flaskapp/search.py
