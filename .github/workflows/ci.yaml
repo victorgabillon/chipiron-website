@@ -124,7 +124,6 @@ jobs:
             work/browser-receipt.json
             work/website-*.png
             work/encore-*.png
-            work/editorial-browser/
             work/search-budget-receipt.json
             work/container-receipt.json
             work/package-receipt.json
@@ -133,5 +132,12 @@ jobs:
             work/phase-timings.jsonl
             work/cache-receipt.json
             work/build-progress.jsonl
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: editorial-evidence-${{ github.sha }}
+          path: work/editorial-browser/
           retention-days: 7
           if-no-files-found: warn
