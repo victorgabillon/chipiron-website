@@ -131,6 +131,73 @@ def test_http_budget_and_evidence_reach_the_owned_process(owner, monkeypatch):
     assert len(children) == 1
 
 
+def default_http_reply(client):
+    response = client.post("/api/move", json={"moves": ["e2e4"]})
+    assert response.status_code == 200
+    payload = response.json
+    assert payload["moves"] == ["e2e4", "e7e5"]
+    # Wall time varies; every other response field must survive the witness.
+    assert payload["search"].pop("request_ms") >= 0
+    return payload
+
+
+def assert_default_http_reuse(replies, expected, children):
+    assert replies == [expected, expected]
+    assert len(children) == 1, "default HTTP search recreated the import process"
+
+
+def test_default_http_search_reuses_recycles_and_cancels_worker(owner, monkeypatch):
+    from flaskapp.flask_app import create_app
+
+    worker, children, _ = owner
+    # Isolate the module singleton; leave create_app's default SEARCH untouched.
+    monkeypatch.setattr(module, "_worker", worker)
+    monkeypatch.setattr(module, "MAX_WORKER_REQUESTS", 2)
+    client = create_app({"TESTING": True}).test_client()
+    replies = [default_http_reply(client) for _ in range(2)]
+    assert_default_http_reuse(replies, replies[0], children)
+    assert children[0].poll() is None
+    assert client.post("/api/move", json={"moves": ["e2e5"]}).status_code == 400
+    assert len(children) == 1
+
+    assert default_http_reply(client) == replies[0]
+    assert len(children) == 2 and children[0].poll() is not None
+    assert children[1].poll() is None
+    worker.cancel()
+    assert children[1].poll() is not None
+    assert default_http_reply(client) == replies[0]
+    assert len(children) == 3 and children[2].poll() is None
+
+
+def test_default_http_reuse_guard_detects_per_request_worker(owner, monkeypatch):
+    from flaskapp import flask_app
+
+    worker, children, _ = owner
+    monkeypatch.setattr(module, "_worker", worker)
+    client = flask_app.create_app({"TESTING": True}).test_client()
+    replies = [default_http_reply(client) for _ in range(2)]
+    assert_default_http_reuse(replies, replies[0], children)
+    worker.cancel()
+    previous_children = len(children)
+
+    def per_request_search(*args, **kwargs):
+        # Same real owner/IPC, but the wrong lifetime at the default HTTP boundary.
+        fresh = EngineWorker()
+        try:
+            return fresh.search(*args, **kwargs)
+        finally:
+            fresh.close()
+
+    monkeypatch.setattr(flask_app, "search", per_request_search)
+    broken = flask_app.create_app({"TESTING": True}).test_client()
+    repeated = [default_http_reply(broken) for _ in range(2)]
+    assert repeated == replies
+    with pytest.raises(AssertionError, match="default HTTP search recreated the import process"):
+        assert_default_http_reuse(repeated, replies[0], children[previous_children:])
+    assert len(children) == previous_children + 2
+    assert all(child.poll() is not None for child in children)
+
+
 @pytest.mark.parametrize("game", ["chess", "checkers"])
 @pytest.mark.parametrize("budget", [None, True, 500.0, "500", 1000, 500])
 def test_worker_ipc_validates_budget_before_fake_recommendation(game, budget):

@@ -28,6 +28,14 @@ to actual released candidate values on their existing searches. Public productio
 monitoring keeps the default request compatible with the accepted W5 API.
 No scientific training or broad upstream suite runs.
 
+The default HTTP worker regression in `tests/test_search.py` calls `create_app()`
+without injecting `SEARCH`. It reuses the deterministic subprocess fixture to
+require one child across two requests, then checks recycling, cancellation and
+invalid-input refusal. A test-only per-request owner must fail the same child-count
+guard while preserving the complete response except elapsed wall time. This proves
+the default route's ownership wiring, not real engine speed or container behavior;
+keep the existing genuine engine, installed-package and container gates.
+
 The container-runner regression uses a fake Docker executable to interrupt the
 supervisor during creation/readiness and make log retrieval fail. It proves
 cleanup of the named disposable container and refusal to write a success receipt;
