@@ -16,6 +16,7 @@ from flaskapp.editorial import SCHEMA, Content, canonical, decode, normalize_vid
 from scripts.editorial_store import LocalStore
 
 POLICY = "editorial-copy-v1"
+PUBLISHER_READ_TIMEOUT = 5
 REVIEW_SECONDS = 900
 LOCAL_TARGET = {"revision": "local", "image": "local-source", "schema": SCHEMA, "source": "local"}
 
@@ -282,7 +283,11 @@ def _workflow():
         },
     )
     bucket = os.environ["CONTENT_BUCKET"]
-    store = GCSStore(bucket, token=os.environ["CLOUDSDK_AUTH_ACCESS_TOKEN"])
+    store = GCSStore(
+        bucket,
+        token=os.environ["CLOUDSDK_AUTH_ACCESS_TOKEN"],
+        read_timeout=PUBLISHER_READ_TIMEOUT,
+    )
 
     def target():
         return cloud_target(bucket)
@@ -390,7 +395,11 @@ def main():
         "Cloud writes require the protected workflow",
     )
     store = (
-        GCSStore(args.bucket, token=os.environ["CLOUDSDK_AUTH_ACCESS_TOKEN"])
+        GCSStore(
+            args.bucket,
+            token=os.environ["CLOUDSDK_AUTH_ACCESS_TOKEN"],
+            read_timeout=PUBLISHER_READ_TIMEOUT,
+        )
         if args.bucket
         else LocalStore(args.store)
     )
