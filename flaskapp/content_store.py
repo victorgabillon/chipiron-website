@@ -19,11 +19,14 @@ class AmbiguousWrite(RuntimeError):
 
 
 class GCSStore:
-    def __init__(self, bucket, *, token=None):
+    def __init__(self, bucket, *, token=None, read_timeout=0.4):
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", bucket):
             raise ValueError("Invalid editorial bucket")
+        if not 0 < read_timeout <= 5:
+            raise ValueError("Object read timeout must be positive and at most five seconds")
         self.bucket = bucket
         self.token = token
+        self.read_timeout = read_timeout
         self._token = ""
         self._expires = 0
         # No proxy or redirect can forward this service identity to another host.
@@ -49,7 +52,7 @@ class GCSStore:
             f"https://storage.googleapis.com/{self.bucket}/current.json{query}",
             headers={"Authorization": "Bearer " + self.access_token(), "Cache-Control": "no-cache"},
         )
-        with self.opener.open(request, timeout=0.4) as response:
+        with self.opener.open(request, timeout=self.read_timeout) as response:
             raw = response.read(MAX_BYTES + 1)
             actual = int(response.headers["x-goog-generation"])
         if len(raw) > MAX_BYTES or actual <= 0 or generation is not None and actual != generation:

@@ -201,6 +201,17 @@ rechecks the reviewed live content, then makes **one** conditional write. It rec
 actor/time/workflow, exact diff/candidate, old/new generations and hashes, target
 revision/image, result and error. The initial intent is durable before upload.
 It rechecks app/content afterwards and checks both public pages once after 14 seconds.
+The operator preview and publisher give each object-read socket operation a five-second
+timeout. The visitor-serving store keeps its 0.4-second default, and metadata-token
+requests keep 0.4 seconds in either caller. Uploads still have their existing five-second
+timeout and make one conditional attempt. These are socket timeouts, not a guarantee
+that DNS/OS operations or a complete request finish within five seconds. The publisher
+still runs under the existing 110-second executor deadline and three-minute job limit.
+A failed read after a confirmed write leaves `written-unverified` with its generation;
+a failed reconciliation after a lost write response leaves `ambiguous`. Neither case
+repeats the write or counts as verified publication. Inspect the retained receipt and
+exact live bytes before deciding on recovery.
+
 The intent journal remains runner-local until artifact upload. A runner disappearing
 before upload can lose that journal: reconcile the object's publication ID against
 the retained workflow inputs/run and live generation, never blindly repeat a write.
@@ -209,6 +220,26 @@ No commit, Docker build/load/push, Cloud Run revision or public preview service 
 needed for a content edit. GitHub queueing, environment approval and token setup can
 still exceed 120 seconds. Uncoordinated privileged console changes are outside the
 shared workflow lock; post-write detection leaves explicit recovery work.
+
+The actual publication path is: prepare the exact diff and target, review its hash,
+dispatch the protected workflow, wait for the queue/environment approval, initialize
+the runner and short-lived identity, recheck, write once, then check the public pages
+after the cache window. Do not equate upload time with the full publication time.
+The first live copy trial on 2027-01-02 (run `53276797891`, application `7357f5b1`)
+passed its hosted public checks within a conservative 46 seconds of dispatch. The
+independent public check completed at 75.5 seconds; preparation/review through that
+check took 121.1 seconds. These are one historical sample, excluding the earlier
+one-time setup and blocked approval intervals, not a latency guarantee.
+
+The subsequent restore (`53277037610`) wrote the correct new generation but its
+0.4-second readback timed out. Its failed `written-unverified` receipt remains intact;
+one read-only reconciliation confirmed the exact restored bytes and both public pages,
+without a second write. This is the reason for the separate publisher read timeout.
+The historical measurements do not qualify the corrected transport against live cloud
+latency. That requires another explicitly authorized content write and public check;
+source CI and merging this publisher correction do not deploy an application revision
+or change production content. The publisher runs the protected main workflow code
+while checking compatibility with the serving application's schema/source and digest.
 
 Content rollback is a reviewed restore-as-new-version, with a current expected live
 generation. Concurrent newer edits win; an old rollback request cannot overwrite

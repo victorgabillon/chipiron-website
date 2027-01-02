@@ -1,5 +1,6 @@
 """Offline editorial contracts, races and fault recovery; no cloud or engine execution."""
 
+import base64
 import io
 import json
 import threading
@@ -9,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import yaml
@@ -407,6 +409,7 @@ def test_cloud_transport_conditional_write_and_version_headers():
     assert calls[0][0].full_url.endswith("/current.json?generation=12")
     assert "ifGenerationMatch=11" in calls[1][0].full_url
     assert calls[1][0].data == Content().raw
+    assert [timeout for _, timeout in calls] == [0.4, 5]
 
     def conflict(*_args, **_kwargs):
         raise urllib.error.HTTPError("fixture", 412, "conflict", {}, None)
@@ -414,6 +417,142 @@ def test_cloud_transport_conditional_write_and_version_headers():
     store.opener = SimpleNamespace(open=conflict)
     with pytest.raises(Conflict):
         store.put(Content().raw, 11)
+
+
+@pytest.mark.parametrize("timeout", [0, -1, 5.1, float("nan"), float("inf")])
+def test_object_read_budget_is_bounded(timeout):
+    with pytest.raises(ValueError, match="at most five seconds"):
+        GCSStore("approved-bucket", read_timeout=timeout)
+
+
+def test_publisher_read_budget_preserves_metadata_timeout():
+    store = GCSStore("approved-bucket", read_timeout=editorial.PUBLISHER_READ_TIMEOUT)
+    calls = []
+
+    def open_request(request, timeout):
+        calls.append(timeout)
+        metadata = request.full_url.startswith("http://metadata.google.internal/")
+        response = io.BytesIO(
+            b'{"access_token":"fixture-token","expires_in":3600}' if metadata else Content().raw
+        )
+        response.headers = {"x-goog-generation": "12"}
+        return response
+
+    store.opener = SimpleNamespace(open=open_request)
+    assert store.get().generation == 12
+    assert calls == [0.4, 5]
+
+
+@pytest.mark.parametrize(
+    ("read_latency", "lost_write_response", "status"),
+    [
+        (1.2, False, "verified"),
+        (5.1, False, "written-unverified"),
+        (1.2, True, "verified"),
+        (5.1, True, "ambiguous"),
+    ],
+)
+def test_cloud_restore_readback_budget_and_single_write(
+    store, monkeypatch, tmp_path, read_latency, lost_write_response, status
+):
+    # Model transport latency against its supplied socket deadline, without sleeping.
+    apply(store, plan_for(store, field="learn.intro", text="A local copy correction."))
+    plan = plan_for(store, restore=1)
+    raw = canonical(plan)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "work").mkdir()
+    receipt_path = tmp_path / "work/editorial-receipt.json"
+    for key, value in {
+        "GITHUB_REF": "refs/heads/main",
+        "GITHUB_REF_PROTECTED": "true",
+        "GITHUB_EVENT_NAME": "workflow_dispatch",
+        "GITHUB_ACTOR": "fixture-reviewer",
+        "GITHUB_RUN_ID": "123",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "WEBSITE_EDITORIAL_ENABLED": "true",
+        "EDITORIAL_OPERATION": "restore",
+        "EDITORIAL_REVIEW": base64.b64encode(raw).decode(),
+        "EDITORIAL_REVIEW_HASH": sha256(raw),
+        "EDITORIAL_POLICY_REVIEWED": "true",
+        "CONTENT_BUCKET": "approved-bucket",
+        "CLOUDSDK_AUTH_ACCESS_TOKEN": "fixture-token",
+    }.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(editorial, "cloud_target", lambda _: editorial.LOCAL_TARGET)
+    verified = []
+    monkeypatch.setattr(editorial, "verify_public", lambda written: verified.append(written))
+    writes, read_timeouts = [], []
+
+    def open_request(request, timeout):
+        query = parse_qs(urlsplit(request.full_url).query)
+        if request.get_method() == "POST":
+            assert timeout == 5
+            intent = json.loads(receipt_path.read_text())
+            assert intent["status"] == "write-attempted"
+            assert intent["new_sha256"] == sha256(request.data)
+            writes.append(request)
+            version = store.put(request.data, int(query["ifGenerationMatch"][0]))
+            if lost_write_response:
+                raise TimeoutError("fixture write response lost after landing")
+            return io.BytesIO(json.dumps({"generation": version.generation}).encode())
+        read_timeouts.append(timeout)
+        if writes and read_latency > timeout:
+            raise TimeoutError("fixture read deadline exceeded")
+        generation = int(query["generation"][0]) if "generation" in query else None
+        version = store.get(generation)
+        response = io.BytesIO(version.raw)
+        response.headers = {"x-goog-generation": str(version.generation)}
+        return response
+
+    monkeypatch.setattr(
+        "urllib.request.build_opener", lambda *_: SimpleNamespace(open=open_request)
+    )
+    if status == "verified":
+        editorial.workflow()
+    else:
+        with pytest.raises(TimeoutError, match="read deadline exceeded"):
+            editorial.workflow()
+    receipt = json.loads(receipt_path.read_text())
+    assert receipt["status"] == status and len(writes) == 1
+    assert read_timeouts and set(read_timeouts) == {5}
+    assert store.get().generation == 3
+    assert validate(store.get().raw).document()["fields"] == plan["candidate"]["fields"]
+    assert validate(store.get().raw).video == VIDEO
+    assert bool(verified) == (status == "verified")
+    if status == "written-unverified":
+        assert receipt["new_generation"] == 3 and receipt["error"]
+    if status == "ambiguous":
+        assert "new_generation" not in receipt and receipt["error"]
+    if status == "verified" and lost_write_response:
+        assert receipt["resolved_ambiguous_write"] is True
+
+
+def test_cloud_review_uses_publisher_read_budget(store, monkeypatch, tmp_path):
+    calls = []
+
+    def cloud_store(bucket, **kwargs):
+        calls.append((bucket, kwargs))
+        return store
+
+    monkeypatch.setattr(editorial, "GCSStore", cloud_store)
+    monkeypatch.setattr(editorial, "cloud_target", lambda _: editorial.LOCAL_TARGET)
+    monkeypatch.setenv("CLOUDSDK_AUTH_ACCESS_TOKEN", "fixture-token")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "editorial",
+            "preview",
+            "--bucket",
+            "approved-bucket",
+            "--restore",
+            "1",
+            "--out",
+            str(tmp_path / "review.json"),
+        ],
+    )
+    apply(store, plan_for(store, field="learn.intro", text="A local copy correction."))
+    editorial.main()
+    assert calls == [("approved-bucket", {"token": "fixture-token", "read_timeout": 5})]
 
 
 def test_workflow_uses_same_lock_and_typed_environment_inputs():
